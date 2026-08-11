@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.env*.local
+.env
+dist
+coverage
+*.log
+tmp/
+node_modules/
+.next/
+tmp/
+.env
