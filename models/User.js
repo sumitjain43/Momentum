@@ -15,6 +15,7 @@ const UserSchema = new mongoose.Schema(
     bio: { type: String, default: "" },
     role: { type: String, enum: ["user", "admin", "support"], default: "user", index: true },
     accountStatus: { type: String, enum: ["active", "suspended", "banned", "deactivated", "deleted"], default: "active", index: true },
+    defaultWorkspace: { type: mongoose.Schema.Types.ObjectId, ref: "Workspace", default: null },
     referralCode: { type: String, trim: true, uppercase: true, unique: true, sparse: true },
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     lastActiveAt: { type: Date, default: Date.now, index: true },
@@ -54,7 +55,10 @@ UserSchema.index({ email: 1, isDeleted: 1 });
 UserSchema.index({ phone: 1, isDeleted: 1 });
 UserSchema.index({ createdAt: -1, accountStatus: 1 });
 
-if (mongoose.models.User && !mongoose.models.User.schema.path("passwordResetTokenHash")) {
+if (
+  mongoose.models.User &&
+  (!mongoose.models.User.schema.path("passwordResetTokenHash") || !mongoose.models.User.schema.path("defaultWorkspace"))
+) {
   delete mongoose.models.User;
 }
 

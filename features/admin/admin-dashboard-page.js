@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart3, CreditCard, Users, Zap } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, ClipboardCheck, CreditCard, Flag, Users, Zap } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,29 @@ export function AdminDashboardPage() {
       <div>
         <p className="text-sm text-muted-foreground">Admin</p>
         <h1 className="text-3xl font-semibold">SaaS Command Center</h1>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link href="/admin/users" className="flex items-center gap-3 rounded-xl border p-4 transition hover:border-primary/50 hover:bg-muted/40">
+          <Users className="h-5 w-5 text-primary" />
+          <span>
+            <span className="block font-medium">Manage users</span>
+            <span className="text-sm text-muted-foreground">Review accounts and access</span>
+          </span>
+        </Link>
+        <Link href="/admin/feature-flags" className="flex items-center gap-3 rounded-xl border p-4 transition hover:border-primary/50 hover:bg-muted/40">
+          <Flag className="h-5 w-5 text-primary" />
+          <span>
+            <span className="block font-medium">Feature flags</span>
+            <span className="text-sm text-muted-foreground">Manage feature availability</span>
+          </span>
+        </Link>
+        <Link href="/admin/prototypes" className="flex items-center gap-3 rounded-xl border p-4 transition hover:border-primary/50 hover:bg-muted/40">
+          <ClipboardCheck className="h-5 w-5 text-primary" />
+          <span>
+            <span className="block font-medium">Phase 0 prototypes</span>
+            <span className="text-sm text-muted-foreground">Review synthetic Personal and Business journeys</span>
+          </span>
+        </Link>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {cards.map(([label, value, Icon]) => (

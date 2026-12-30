@@ -42,9 +42,9 @@ module.exports = {
         soft: "0 20px 60px -35px rgb(15 23 42 / 0.35)"
       },
       borderRadius: {
-        lg: "0.5rem",
-        md: "0.375rem",
-        sm: "0.25rem"
+        lg: "0.75rem",
+        md: "0.625rem",
+        sm: "0.45rem"
       }
     }
   },

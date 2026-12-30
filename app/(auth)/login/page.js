@@ -7,7 +7,15 @@ export default function LoginPage() {
     <AuthCard
       title="Welcome back"
       description="Plan today with clarity and keep your progress moving."
-      footer={<Link className="text-primary" href="/forgot-password">Forgot password?</Link>}
+      footer={
+        <div className="grid gap-3">
+          <p className="m-0">
+            Don&apos;t have an account?{" "}
+            <Link className="text-primary" href="/register">Sign up</Link>
+          </p>
+          <Link className="text-primary" href="/forgot-password">Forgot password?</Link>
+        </div>
+      }
     >
       <LoginForm />
     </AuthCard>
