@@ -6,7 +6,7 @@ Momentum includes authentication, landing and pricing pages, dashboard, tasks, h
 
 ## Tech Stack
 
-Next.js 16, React 19, MongoDB, Mongoose, NextAuth, Tailwind CSS, Radix UI, TanStack Query, axios, Zustand, Gemini, Razorpay, Nodemailer, Twilio, WhatsApp Cloud API, Firebase, Cloudinary, ESLint, Docker, and GitHub Actions.
+Next.js 16, React 19, MongoDB, Mongoose, NextAuth, Tailwind CSS, Radix UI, TanStack Query, axios, Zustand, Gemini, Razorpay, Nodemailer, Twilio, WhatsApp Cloud API, Firebase, Cloudinary, ESLint, and GitHub Actions.
 
 ## Database Collections
 

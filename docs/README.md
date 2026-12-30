@@ -25,7 +25,7 @@ Momentum is a Next.js SaaS product for tasks, habits, goals, calendars, AI coach
 - Razorpay with future Stripe service placeholder
 - Nodemailer, Twilio REST calls, WhatsApp Cloud API, Firebase Cloud Messaging
 - Cloudinary storage adapter
-- ESLint, Playwright, Docker, GitHub Actions
+- ESLint, Playwright, GitHub Actions
 
 ## Folder Structure
 
