@@ -1,7 +1,9 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
+import { isConfiguredAdminEmail } from "@/config/admin";
 import { loginSchema } from "@/features/auth/validation";
+import { isLocalAuthBypassEnabled } from "@/lib/local-auth-bypass.mjs";
 import { verifyCredentials } from "@/services/user-service";
 
 const providers = [
@@ -35,16 +37,41 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers,
   callbacks: {
     authorized({ auth: session, request }) {
-      const protectedPrefixes = ["/dashboard", "/profile", "/settings", "/billing", "/admin", "/ai", "/referrals", "/support"];
-      const isProtected = protectedPrefixes.some((prefix) => request.nextUrl.pathname === prefix || request.nextUrl.pathname.startsWith(`${prefix}/`));
+      const pathname = request.nextUrl.pathname;
+      const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+      if (isLocalAuthBypassEnabled(request.nextUrl.hostname) && !isAdminRoute) return true;
+
+      const protectedPrefixes = [
+        "/dashboard",
+        "/task",
+        "/goal",
+        "/habit",
+        "/calendar",
+        "/analytics",
+        "/badges",
+        "/profile",
+        "/settings",
+        "/billing",
+        "/admin",
+        "/ai",
+        "/referrals",
+        "/support"
+      ];
+      const isProtected = protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
       return isProtected ? Boolean(session?.user) : true;
     },
-    jwt({ token, user }) {
+    jwt({ token, user, account }) {
+      if (account) token.authProvider = account.provider;
       if (user) {
         token.id = user.id;
         token.role = user.role;
         token.image = user.image;
+        token.email = user.email;
       }
+      token.isAdmin =
+        token.authProvider === "credentials" &&
+        token.role === "admin" &&
+        isConfiguredAdminEmail(user?.email || token.email);
       return token;
     },
     session({ session, token }) {
@@ -52,6 +79,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = token.id;
         session.user.role = token.role || "user";
         session.user.image = token.image || session.user.image;
+        session.user.isAdmin = token.isAdmin === true;
       }
       return session;
     }

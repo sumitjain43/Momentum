@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, CalendarCheck, CheckSquare, Flame, Goal, RefreshCw, Sparkles, Target, Trophy, TrendingUp } from "lucide-react";
+import { ArrowRight, BarChart3, CheckSquare, Flame, Goal, Plus, RefreshCw, Target, Trophy, TrendingUp } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { SubscriptionStatusCard } from "@/components/subscription/subscription-status-card";
 import { ActivityHeatmap, ActivityHistory, BadgeShowcase, buildActivity } from "@/components/activity/activity-widgets";
+import { MomentumCompass } from "@/components/dashboard/momentum-compass";
 
 function getItems(response) {
   return response.data?.data?.items || [];
@@ -126,70 +127,80 @@ export function DashboardPage() {
   }, []);
 
   return (
-    <div className="w-full h-full space-y-6">
-      <div className="overflow-hidden rounded-2xl border bg-gradient-to-br from-orange-500/15 via-background to-background p-6 shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <div className="mb-2 flex items-center gap-2 text-sm font-medium text-orange-600 dark:text-orange-400">
-              <Sparkles className="h-4 w-4" />
-              Productive week ahead
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight">Your productivity hub is finally feeling like a product.</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Track momentum, spot trends, and keep your next moves clear without opening a dozen pages.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={loadDashboard} disabled={loading}>
-              <RefreshCw className="mr-2 h-4 w-4" /> Refresh
-            </Button>
-          </div>
+    <div className="app-dashboard space-y-6">
+      <section className="app-dashboard-welcome">
+        <div>
+          <p className="app-dashboard-eyebrow"><span /> YOUR SPACE · TODAY</p>
+          <h1>A little progress<br /><em>adds up.</em></h1>
+          <p className="app-dashboard-subtitle">A clear view of what you&apos;re working on, what&apos;s becoming a habit, and how far you&apos;ve come.</p>
         </div>
-      </div>
+        <div className="app-dashboard-actions">
+          <Button asChild={Link} href="/task" variant="outline" className="app-secondary-action">
+            <Plus size={15} /> Add a task
+          </Button>
+          <Button variant="ghost" className="app-refresh-action" onClick={loadDashboard} disabled={loading}>
+            <RefreshCw className={`mr-2 h-4 w-4${loading ? " animate-spin" : ""}`} /> Refresh
+          </Button>
+        </div>
+        <div className="app-welcome-art" aria-hidden="true">
+          <span className="app-welcome-sun" />
+          <span className="app-welcome-hill app-welcome-hill-back" />
+          <span className="app-welcome-hill app-welcome-hill-front" />
+          <span className="app-welcome-path" />
+          <span className="app-welcome-marker app-welcome-marker-one" />
+          <span className="app-welcome-marker app-welcome-marker-two" />
+          <span className="app-welcome-marker app-welcome-marker-three" />
+        </div>
+      </section>
 
       {error ? <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
 
+      <MomentumCompass tasks={tasks} habits={habits} goals={goals} streak={stats.currentStreak} />
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card className="border-none shadow-sm md:col-span-2 xl:col-span-1">
+        <Card className="app-stat-card app-stat-card-featured md:col-span-2 xl:col-span-1">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Momentum score</CardTitle>
-            <TrendingUp className="h-4 w-4 text-primary" />
+            <CardTitle className="app-stat-label">Momentum score</CardTitle>
+            <span className="app-stat-icon"><TrendingUp className="h-4 w-4" /></span>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="text-2xl font-semibold">{loading ? "..." : `${stats.momentumScore}/100`}</div>
+            <div className="app-stat-value">{loading ? "..." : `${stats.momentumScore}`}<small>/100</small></div>
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>{stats.momentumLabel}</span>
               <span>{stats.currentStreak} day streak</span>
             </div>
-            <Progress value={stats.momentumScore} />
+            <Progress value={stats.momentumScore} className="app-momentum-progress" />
           </CardContent>
         </Card>
         {[
-          ["Open tasks", stats.openTasks, CheckSquare],
-          ["Active habits", stats.activeHabits, Flame],
-          ["Active goals", stats.activeGoals, Goal]
-        ].map(([label, value, Icon]) => (
-          <Card key={label} className="border-none shadow-sm">
+          ["Open tasks", stats.openTasks, CheckSquare, "Tasks waiting in your list"],
+          ["Active habits", stats.activeHabits, Flame, "Routines you are building"],
+          ["Active goals", stats.activeGoals, Goal, "Things you are moving toward"]
+        ].map(([label, value, Icon, description]) => (
+          <Card key={label} className="app-stat-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-              <Icon className="h-4 w-4 text-primary" />
+              <CardTitle className="app-stat-label">{label}</CardTitle>
+              <span className="app-stat-icon"><Icon className="h-4 w-4" /></span>
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold">{loading ? "..." : value}</div>
+            <CardContent className="app-stat-card-content">
+              <div className="app-stat-value">{loading ? "..." : value}</div>
+              <p>{description}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-        <Card className="border-none shadow-sm">
+        <Card className="app-panel-card">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-orange-500" /> Weekly momentum
+                <BarChart3 className="h-5 w-5 text-primary" /> Your activity this week
               </CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">A sharper picture of your consistency over the last 7 days.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Notice the little things you&apos;ve been showing up for.</p>
             </div>
-            <div className="rounded-full border bg-orange-500/10 px-3 py-1 text-sm font-medium text-orange-700 dark:text-orange-300">
-              {stats.momentumScore}/100 momentum
+            <div className="app-score-pill">
+              <span /> {stats.momentumScore} momentum
             </div>
           </CardHeader>
           <CardContent>
@@ -198,69 +209,74 @@ export function DashboardPage() {
                 <AreaChart data={weeklyMomentum}>
                   <defs>
                     <linearGradient id="momentumFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#f97316" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#f97316" stopOpacity={0.04} />
+                      <stop offset="5%" stopColor="#64896d" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#64896d" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="day" tickLine={false} axisLine={false} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-                  <Tooltip />
-                  <Area type="monotone" dataKey="count" stroke="#f97316" fill="url(#momentumFill)" strokeWidth={2} />
+                  <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                  <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", borderColor: "hsl(var(--border))", borderRadius: "12px", color: "hsl(var(--foreground))" }} />
+                  <Area type="monotone" dataKey="count" stroke="#64896d" fill="url(#momentumFill)" strokeWidth={2.5} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-sm">
+        <Card className="app-panel-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-orange-500" /> Plan for today
+              <Target className="h-5 w-5 text-primary" /> Next on your list
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {upcomingTasks.length ? upcomingTasks.map((task) => (
-              <div key={task._id || task.title} className="rounded-lg border bg-muted/30 p-3">
-                <p className="font-medium">{task.title}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{task.description || "Keep the momentum going."}</p>
+              <div key={task._id || task.title} className="app-task-preview">
+                <span className="app-task-preview-check"><CheckSquare size={14} /></span>
+                <div><p>{task.title}</p><small>{task.description || "One thing at a time."}</small></div>
               </div>
             )) : <p className="text-sm text-muted-foreground">You are all caught up. Enjoy the calm.</p>}
-            <Link href="/task" className="inline-flex items-center text-sm font-medium text-orange-600 hover:underline">
-              Review your task list <ArrowRight className="ml-1 h-4 w-4" />
+            <Link href="/task" className="app-inline-link">
+              See all tasks <ArrowRight className="h-4 w-4" />
             </Link>
           </CardContent>
         </Card>
       </div>
 
-      
+      <ActivityHeatmap items={allActivity} title="moments" />
 
       <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-        <Card className="border-none shadow-sm">
+        <Card className="app-panel-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Trophy className="h-5 w-5 text-orange-500" /> Wins this week
+              <Trophy className="h-5 w-5 text-primary" /> The good you&apos;ve done
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-lg border bg-muted/30 p-4">
+            <div className="app-progress-summary">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Completion rate</span>
                 <span className="text-sm font-semibold">{stats.completionRate}%</span>
               </div>
               <Progress value={stats.completionRate} className="mt-3" />
             </div>
-            <div className="rounded-lg border bg-muted/30 p-4">
+            <div className="app-progress-summary">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Consistency streak</span>
                 <span className="text-sm font-semibold">{stats.currentStreak} days</span>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">Your momentum is based on completion rate, active days, and streak health.</p>
+              <p className="mt-2 text-sm text-muted-foreground">A reminder that consistency is made of small, repeatable steps.</p>
             </div>
           </CardContent>
         </Card>
-
-        <BadgeShowcase badges={badges} activity={activity} items={allActivity} />
+        <div className="space-y-4">
+          <BadgeShowcase badges={badges} activity={activity} items={allActivity} />
+          <Card className="app-panel-card">
+            <CardHeader><CardTitle>Recent moments</CardTitle></CardHeader>
+            <CardContent><ActivityHistory items={allActivity} emptyText="Your recent activity will show up here." /></CardContent>
+          </Card>
+        </div>
       </div>
 
       <SubscriptionStatusCard />

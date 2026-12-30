@@ -55,21 +55,14 @@ export function TaskPage() {
   async function loadDashboard() {
     setError("");
     setLoading(true);
-    const results = await Promise.allSettled([
-      apiClient.get("/tasks", { params: { limit: 50 } }),
-    ]);
-
-    if (results[0].status === "fulfilled") setTasks(getItems(results[0].value));
-    
-    const failures = results
-      .map((result, index) =>
-        result.status === "rejected"
-          ? `${["Tasks"][index]}: ${messageFor(result.reason, "Could not load.")}`
-          : null,
-      )
-      .filter(Boolean);
-    if (failures.length) setError(failures.join(" "));
-    setLoading(false);
+    try {
+      const response = await apiClient.get("/tasks", { params: { limit: 50 } });
+      setTasks(getItems(response));
+    } catch (loadError) {
+      setError(`Tasks could not be loaded: ${messageFor(loadError, "Request failed.")}`);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -134,8 +127,9 @@ export function TaskPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm text-muted-foreground">Welcome back</p>
-          <h1 className="text-3xl font-semibold">Add 1 more Task</h1>
+          <p className="text-sm text-muted-foreground">Your personal workspace</p>
+          <h1 className="text-3xl font-semibold">Your tasks</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Keep the next useful step clear, and make progress at your own pace.</p>
         </div>
         <Button variant="outline" onClick={loadDashboard} disabled={loading}>
           <RefreshCw className="h-4 w-4" /> Refresh
@@ -143,7 +137,7 @@ export function TaskPage() {
       </div>
 
       {error ? (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       ) : null}
@@ -198,11 +192,13 @@ export function TaskPage() {
                   updateForm("task", "title", event.target.value)
                 }
                 placeholder="New task"
+                aria-label="New task title"
                 required
               />
               <div className="grid gap-3 sm:grid-cols-2">
                 <select
                   className="h-10 rounded-md border bg-background px-3 text-sm"
+                  aria-label="Task priority"
                   value={forms.task.priority}
                   onChange={(event) =>
                     updateForm("task", "priority", event.target.value)
@@ -215,6 +211,7 @@ export function TaskPage() {
                 </select>
                 <Input
                   type="date"
+                  aria-label="Task deadline"
                   value={forms.task.deadline}
                   onChange={(event) =>
                     updateForm("task", "deadline", event.target.value)

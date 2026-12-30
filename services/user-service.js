@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { connectDb } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { User } from "@/models/User";
+import { ensurePersonalWorkspace } from "@/services/workspace.service";
 
 function referralCode(name = "MOM") {
   const prefix = name.replace(/[^a-z0-9]/gi, "").slice(0, 4).toUpperCase() || "MOM";
@@ -18,8 +19,9 @@ export async function createUser({ name, email, password, phone, referralCode: i
 
   const passwordHash = await bcrypt.hash(password, 12);
   const referrer = invitedByCode ? await User.findOne({ referralCode: invitedByCode.toUpperCase() }).select("_id referralCode") : null;
+  let user;
   try {
-    const user = await User.create({
+    user = await User.create({
       name,
       email: normalizedEmail,
       ...(normalizedPhone ? { phone: normalizedPhone } : {}),
@@ -37,13 +39,16 @@ export async function createUser({ name, email, password, phone, referralCode: i
       );
       await processReferralRewards(referrer._id);
     }
-    return user;
   } catch (error) {
     if (error.code === 11000) {
       throw new AppError("An account already exists with these details.", 409);
     }
     throw error;
   }
+
+  const workspace = await ensurePersonalWorkspace(user._id, user.timezone);
+  user.defaultWorkspace = workspace._id;
+  return user;
 }
 
 function hashResetToken(token) {
@@ -57,6 +62,10 @@ export async function verifyCredentials(identifier, password) {
   if (["suspended", "banned", "deactivated", "deleted"].includes(user.accountStatus)) return null;
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) return null;
+  if (!user.defaultWorkspace) {
+    const workspace = await ensurePersonalWorkspace(user._id, user.timezone);
+    user.defaultWorkspace = workspace._id;
+  }
   user.lastActiveAt = new Date();
   if (!user.referralCode) user.referralCode = referralCode(user.name);
   await user.save();

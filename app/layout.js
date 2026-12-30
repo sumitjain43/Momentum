@@ -8,7 +8,11 @@ export const metadata = {
   metadataBase: new URL(baseUrl),
   title: "Momentum | Build Better Habits. Achieve Bigger Goals.",
   description:
-    "Momentum is an AI-powered life companion that helps users plan smarter, stay consistent, and achieve goals one day at a time.",
+    "A calm productivity workspace to connect your tasks, habits, and goals and build steady progress.",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg"
+  },
   alternates: {
     canonical: "/"
   },
@@ -22,7 +26,7 @@ export const metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Momentum | Build Better Habits. Achieve Bigger Goals.",
-    description: "A premium productivity workspace for tasks, habits, goals, and daily momentum."
+    description: "A calm workspace for tasks, habits, goals, and steady daily progress."
   }
 };
 

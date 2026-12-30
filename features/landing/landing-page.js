@@ -1,330 +1,500 @@
+"use client";
+
+/* global document, IntersectionObserver */
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDownRight,
   ArrowRight,
-  BadgeCheck,
+  ArrowUp,
   BarChart3,
-  Bell,
   CalendarDays,
-  ChevronRight,
-  ClipboardCheck,
+  Check,
+  ChevronDown,
+  CircleCheck,
   Clock3,
   Flame,
   Goal,
   Layers3,
+  Leaf,
   LockKeyhole,
-  MessageSquare,
   Search,
-  Settings2,
   ShieldCheck,
-  Sparkles,
-  Star,
+  Sprout,
+  Sun,
+  Target,
   Trophy,
-  Users
+  Zap
 } from "lucide-react";
-import { AiOrbitScene } from "@/components/landing/ai-orbit-scene";
+import { MomentumLandscape } from "@/components/landing/momentum-landscape";
 import { MarketingNav } from "@/components/layout/marketing-nav";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { APP_DESCRIPTION } from "@/constants/app";
 
 const productModules = [
-  { icon: ClipboardCheck, title: "Smart tasks", text: "Priorities, deadlines, subtasks, notes, attachments, tags, pinning, favorites, and completion flow." },
-  { icon: Flame, title: "Habit tracking", text: "Daily, weekly, and monthly habits with streaks, reminders, pause states, and progress logs." },
-  { icon: Goal, title: "Goal planning", text: "Turn big outcomes into visible progress with categories, milestones, priorities, and deadlines." },
-  { icon: CalendarDays, title: "Calendar view", text: "See tasks, habits, reminders, and goal deadlines in one organized schedule." },
-  { icon: BarChart3, title: "Analytics", text: "Completion rates, productivity summaries, streak health, trends, and focus insights." },
-  { icon: Trophy, title: "Achievements", text: "Badges and milestones make progress feel visible, rewarding, and worth continuing." },
-  { icon: Search, title: "Universal search", text: "Find tasks, habits, goals, categories, badges, profile details, and activity logs quickly." },
-  { icon: Settings2, title: "Personal settings", text: "Theme, timezone, preferences, notifications, privacy, and account controls." }
-];
-
-const benefits = [
-  { icon: Layers3, title: "Everything connected", text: "Tasks, habits, goals, calendar, and analytics reinforce each other instead of living in separate tools." },
-  { icon: Clock3, title: "Built for daily use", text: "Quick actions, clean statuses, fast search, and focused dashboards reduce friction every morning." },
-  { icon: ShieldCheck, title: "Production foundation", text: "Secure auth, validation, rate limiting, structured APIs, and scalable services are already in place." }
+  { icon: Target, title: "Tasks with direction", text: "Turn a noisy to-do list into clear priorities, useful deadlines, and the next action that matters.", number: "01", accent: "blue" },
+  { icon: Flame, title: "Habits that feel doable", text: "Build a steady rhythm with flexible schedules, streaks, reminders, and progress you can actually see.", number: "02", accent: "orange" },
+  { icon: Goal, title: "Goals that move forward", text: "Break meaningful outcomes into milestones and small wins that fit into the day you have.", number: "03", accent: "violet" },
+  { icon: CalendarDays, title: "A calendar with context", text: "Bring tasks, routines, and important dates into one view, so your plans feel connected.", number: "04", accent: "cyan" },
+  { icon: BarChart3, title: "Progress you can understand", text: "Spot patterns in your consistency and momentum without getting lost in noisy dashboards.", number: "05", accent: "pink" },
+  { icon: Search, title: "Everything within reach", text: "Search across your workspace and find the task, habit, goal, or note you need in seconds.", number: "06", accent: "green" }
 ];
 
 const workflow = [
-  "Capture tasks and routines",
-  "Plan the day from your dashboard",
-  "Track habits and goal progress",
-  "Review momentum with analytics"
+  { icon: Layers3, title: "Get it out of your head", text: "Capture tasks, routines, and goals in one calm workspace." },
+  { icon: Target, title: "Choose what matters now", text: "Shape your day around a few meaningful next steps." },
+  { icon: BarChart3, title: "Notice your progress", text: "Review your momentum and make tomorrow a little easier." }
 ];
+
+const workspaceViews = {
+  Today: {
+    eyebrow: "YOUR NEXT MOVES",
+    title: "A day with room to breathe.",
+    score: "84",
+    change: "+12% this week",
+    rows: [
+      ["01", "Finish the product brief", "FOCUS · 25 MIN"],
+      ["02", "Take a proper lunch break", "WELLBEING · 30 MIN"],
+      ["03", "Review weekly priorities", "PLANNING · 10 MIN"]
+    ]
+  },
+  Habits: {
+    eyebrow: "YOUR RHYTHM",
+    title: "Small promises, kept often.",
+    score: "5",
+    change: "days in a row",
+    rows: [
+      ["✓", "Morning movement", "TODAY · COMPLETE"],
+      ["✓", "Read for 20 minutes", "TODAY · COMPLETE"],
+      ["○", "Write a quick reflection", "UP NEXT · 5 MIN"]
+    ]
+  },
+  Goals: {
+    eyebrow: "YOUR BIG PICTURE",
+    title: "Steady progress adds up.",
+    score: "68",
+    change: "% toward your goal",
+    rows: [
+      ["01", "Launch the portfolio", "4 OF 6 MILESTONES"],
+      ["02", "Build a reading habit", "18 OF 24 DAYS"],
+      ["03", "Plan a weekend outdoors", "NEXT · PICK A DATE"]
+    ]
+  },
+  Insights: {
+    eyebrow: "YOUR MOMENTUM",
+    title: "See what is working.",
+    score: "4.2",
+    change: "focused hours this week",
+    rows: [
+      ["↑", "Your best focus window", "9:00 – 11:00 AM"],
+      ["↗", "Tasks completed", "UP 12% THIS WEEK"],
+      ["✦", "A useful pattern", "ROUTINES HELP YOU START"]
+    ]
+  }
+};
 
 const faqs = [
-  ["Is Momentum only a task app?", "No. It combines tasks, habits, goals, calendar planning, achievements, analytics, settings, and search in one workspace."],
-  ["Can users sign up now?", "Yes. The foundation includes authentication and profile flow so visitors can create an account and start using the product."],
-  ["Is AI already active?", "Not yet. The foundation is prepared for AI integration in the next phase without exposing unfinished AI features now."],
-  ["Will it work on mobile?", "The interface is responsive and designed for quick planning, review, and progress tracking across screen sizes."]
+  ["What is Momentum?", "Momentum brings tasks, habits, goals, and planning together in one workspace, helping you focus on the next meaningful move."],
+  ["Is Momentum free to start?", "Yes. You can create a free account and start organizing your tasks, habits, and goals."],
+  ["Can I use Momentum on mobile?", "Yes. The landing page and workspace are designed to adapt to smaller screens, so you can keep your plans close."],
+  ["Can Momentum help me make better plans?", "Momentum brings your priorities and progress together, so it is easier to choose a useful next step."],
+  ["Is my workspace private?", "Your account and workspace are protected by authentication, with data organized around your user account."]
 ];
 
-export function LandingPage() {
+const viewNames = Object.keys(workspaceViews);
+
+function SectionLabel({ children }) {
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(56,189,248,0.18),_transparent_28%),radial-gradient(circle_at_top_right,_rgba(167,139,250,0.2),_transparent_30%),linear-gradient(135deg,_hsl(var(--background))_0%,_hsl(var(--background))_100%)] text-foreground">
+    <p className="lp-eyebrow">
+      <span className="lp-eyebrow-mark" />
+      {children}
+    </p>
+  );
+}
+
+function WorkspacePreview({ activeView, onViewChange }) {
+  const view = workspaceViews[activeView];
+
+  return (
+    <div className="lp-workspace">
+      <aside className="lp-workspace-sidebar">
+        <div className="lp-workspace-brand">
+          <span className="lp-brand-mark"><Leaf size={15} /></span>
+          <span>momentum</span>
+        </div>
+        <p className="lp-sidebar-caption">WORKSPACE</p>
+        {viewNames.map((name, index) => {
+          const Icon = [Target, Flame, Goal, BarChart3][index];
+          return (
+            <button
+              key={name}
+              type="button"
+              onClick={() => onViewChange(name)}
+              className={`lp-sidebar-link${activeView === name ? " is-active" : ""}`}
+              aria-pressed={activeView === name}
+            >
+              <Icon size={15} />
+              {name}
+            </button>
+          );
+        })}
+        <div className="lp-sidebar-profile">
+          <span className="lp-profile-avatar">S</span>
+          <span><strong>Your space</strong><small>Personal workspace</small></span>
+        </div>
+      </aside>
+      <div className="lp-workspace-main">
+        <div className="lp-workspace-topline">
+          <span>YOUR PERSONAL SPACE</span>
+          <span className="lp-live-status"><i /> YOUR SPACE</span>
+        </div>
+        <div className="lp-workspace-heading">
+          <div>
+            <p>{view.eyebrow}</p>
+            <h3>{view.title}</h3>
+          </div>
+          <span className="lp-weather-mark"><Sun size={16} /></span>
+        </div>
+        <div className="lp-workspace-grid">
+          <div className="lp-route-card">
+            <div className="lp-card-heading"><span>DAILY ROUTE</span><span>···</span></div>
+            <div className="lp-route-list">
+              {view.rows.map(([number, text, meta], index) => (
+                <div className="lp-route-row" key={text}>
+                  <span className={`lp-route-check${index === 0 && activeView === "Today" ? " is-done" : ""}`}>{index === 0 && activeView === "Today" ? <Check size={11} /> : number}</span>
+                  <span className="lp-route-copy"><strong>{text}</strong><small>{meta}</small></span>
+                  <ArrowDownRight size={14} className="lp-route-arrow" />
+                </div>
+              ))}
+            </div>
+            <div className="lp-route-footer"><span>One step at a time</span><span>↗</span></div>
+          </div>
+          <div className="lp-score-card">
+            <div className="lp-card-heading"><span>YOUR MOMENTUM</span><span className="lp-score-spark">✦</span></div>
+            <div className="lp-score-value">{view.score}</div>
+            <p>{view.change}</p>
+            <div className="lp-score-track"><span style={{ width: `${activeView === "Habits" ? 72 : activeView === "Goals" ? 68 : activeView === "Insights" ? 81 : 84}%` }} /></div>
+            <div className="lp-score-footer"><span><i className="lp-dot lp-dot-blue" />FOCUS</span><span><i className="lp-dot lp-dot-cyan" />RHYTHM</span><span><i className="lp-dot lp-dot-violet" />GROWTH</span></div>
+          </div>
+        </div>
+        <div className="lp-workspace-bottom">
+          <span><CircleCheck size={14} /> Your week is taking shape</span>
+          <span>Made for real life <Leaf size={13} /></span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function LandingPage() {
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeView, setActiveView] = useState("Today");
+
+  useEffect(() => {
+    const elements = document.querySelectorAll(".scroll-reveal");
+    if (!("IntersectionObserver" in window)) {
+      elements.forEach((element) => element.classList.add("is-visible"));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.1, rootMargin: "0px 0px -32px" });
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(max > 0 ? (window.scrollY / max) * 100 : 0);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <div id="top" className="landing-shell min-h-screen text-foreground">
+      <div className="lp-reading-progress" style={{ width: `${scrollProgress}%` }} />
       <MarketingNav />
       <main>
-        <section className="relative overflow-hidden border-b border-white/10">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,hsl(var(--primary)/0.16),transparent_32%),radial-gradient(circle_at_82%_12%,hsl(var(--accent)/0.14),transparent_30%)]" />
-          <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8 lg:py-13">
-            <div className="flex flex-col justify-center">
-              <Badge className="w-fit rounded-full border-primary/20 bg-primary/10 px-3 py-1 text-sm font-medium">New era of personal productivity</Badge>
-              <h1 className="mt-6 max-w-4xl bg-gradient-to-r from-foreground via-primary to-fuchsia-500 bg-clip-text text-4xl font-semibold leading-[0.95] text-transparent sm:text-6xl lg:text-7xl">
-                Organize your day, build better habits, and turn goals into visible progress.
-              </h1>
-              <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
-                Momentum blends calm design, focused workflows, and powerful tracking into one slick workspace that feels good to open every day.
+        <section className="lp-hero">
+          <div className="lp-hero-grid" aria-hidden="true" />
+          <div className="lp-hero-glow lp-hero-glow-one" aria-hidden="true" />
+          <div className="lp-hero-glow lp-hero-glow-two" aria-hidden="true" />
+          <div className="lp-container lp-hero-layout">
+            <div className="lp-hero-copy">
+              <SectionLabel>A calmer way to move forward</SectionLabel>
+              <h1>Make room for <span>what matters.</span></h1>
+              <p className="lp-hero-description">
+                Your tasks, habits, and goals—finally moving in the same direction. Meet the workspace that turns good intentions into steady momentum.
               </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Button asChild={Link} href="/register" size="lg" className="rounded-full bg-gradient-to-r from-primary via-sky-500 to-fuchsia-500 px-6 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_18px_45px_rgba(59,130,246,0.3)] transition hover:scale-[1.02] hover:brightness-110">
-                  Start free <ArrowRight className="h-4 w-4" />
+              <div className="lp-hero-actions">
+                <Button asChild={Link} href="/register" size="lg" className="lp-button-primary">
+                  Start building momentum <ArrowRight size={16} />
                 </Button>
-                <Button asChild={Link} href="#features" size="lg" variant="outline" className="rounded-full border-white/20 bg-white/5 backdrop-blur-sm hover:bg-white/10">
-                  Explore features <ChevronRight className="h-4 w-4" />
-                </Button>
+                <a href="#how-it-works" className="lp-text-link">See how it works <ArrowDownRight size={15} /></a>
               </div>
-              <div className="mt-8 flex flex-wrap gap-3">
-                {[
-                  "AI-ready foundation",
-                  "Modern UI",
-                  "Built for consistency"
-                ].map((pill) => (
-                  <span key={pill} className="rounded-full border border-primary/20 bg-background/70 px-3 py-2 text-sm font-medium text-foreground shadow-sm">
-                    {pill}
-                  </span>
-                ))}
-              </div>
-              <div className="mt-6 flex flex-wrap gap-3">
-                {[
-                  { label: "Live sync", value: "24/7" },
-                  { label: "Focus mode", value: "On" },
-                  { label: "Momentum", value: "High" }
-                ].map((stat) => (
-                  <div key={stat.label} className="rounded-2xl border border-border/70 bg-background/70 px-4 py-3 backdrop-blur">
-                    <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">{stat.label}</p>
-                    <p className="mt-1 text-sm font-semibold">{stat.value}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 rounded-[2rem] bg-gradient-to-br from-primary/20 via-transparent to-accent/20 blur-3xl" />
-              <div className="relative rounded-[2rem] border border-white/10 bg-card/70 p-3 shadow-[0_20px_80px_rgba(15,23,42,0.18)] backdrop-blur-xl">
-                <AiOrbitScene />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="features" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="max-w-3xl rounded-[2rem] border border-primary/10 bg-gradient-to-br from-primary/5 to-transparent p-8">
-            <Badge className="w-fit rounded-full border-primary/20 bg-primary/10 px-3 py-1">Why sign up?</Badge>
-            <h2 className="mt-4 text-3xl font-semibold sm:text-4xl">Everything users need to see what Momentum can do.</h2>
-            <p className="mt-4 text-muted-foreground">{APP_DESCRIPTION}</p>
-          </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {productModules.map((feature, index) => {
-              const Icon = feature.icon;
-              return (
-                <Card key={feature.title} className="group border border-border/70 bg-card/70 transition duration-300 hover:-translate-y-2 hover:border-primary/30 hover:shadow-[0_18px_50px_rgba(59,130,246,0.12)]">
-                  <CardHeader>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <CardTitle className="text-lg">{feature.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-sm leading-6 text-muted-foreground">{feature.text}</CardContent>
-                  <div className="px-6 pb-6 text-xs font-medium uppercase tracking-[0.24em] text-primary/70">0{index + 1}</div>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="border-y border-border/60 bg-muted/40 py-16">
-          <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:px-6 lg:grid-cols-3 lg:px-8">
-            {benefits.map((benefit) => {
-              const Icon = benefit.icon;
-              return (
-                <div key={benefit.title} className="rounded-2xl border border-border/70 bg-card/80 p-6 shadow-sm backdrop-blur">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <h3 className="mt-5 text-xl font-semibold">{benefit.title}</h3>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground">{benefit.text}</p>
+              <div className="lp-hero-proof">
+                <div className="lp-proof-icons" aria-hidden="true">
+                  <span><Target size={14} /></span><span><Flame size={14} /></span><span><Goal size={14} /></span>
                 </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="mx-auto grid max-w-7xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
-          <div className="rounded-[2rem] border border-primary/10 bg-gradient-to-br from-card to-background p-8 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
-            <Badge className="w-fit rounded-full border-primary/20 bg-primary/10 px-3 py-1">How it works</Badge>
-            <h2 className="mt-4 text-3xl font-semibold sm:text-4xl">A simple loop for daily consistency.</h2>
-            <p className="mt-4 text-muted-foreground">
-              The homepage now feels like a real product experience, so signing up feels like the natural next step.
-            </p>
-            <div className="mt-8 grid gap-3">
-              {workflow.map((step, index) => (
-                <div key={step} className="flex items-center gap-4 rounded-2xl border border-border/70 bg-background/70 p-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-violet-500 text-sm font-semibold text-primary-foreground">
-                    0{index + 1}
-                  </span>
-                  <div>
-                    <h3 className="font-semibold">{step}</h3>
-                    <p className="text-sm text-muted-foreground">Clear progress, clean actions, and calm review moments keep the loop moving.</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-col justify-center rounded-[2rem] border border-primary/10 bg-card/80 p-8 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
-            <Badge className="w-fit rounded-full border-accent/20 bg-accent/10 px-3 py-1">Motion that tells the story</Badge>
-            <h2 className="mt-4 text-3xl font-semibold sm:text-4xl">Your AI character becomes the face of the workspace.</h2>
-            <p className="mt-4 text-muted-foreground">
-              The experience feels less like a brochure and more like a living product preview. Visitors see an animated assistant coordinating the modules they will unlock after signup.
-            </p>
-            <div className="mt-8 grid gap-3">
-              {[
-                [MessageSquare, "Feels personal", "The assistant presents Momentum as a companion, not another empty dashboard."],
-                [Star, "Creates curiosity", "Moving modules make visitors wonder what happens inside the app after account creation."],
-                [Sparkles, "Ready for AI phase", "The visual language prepares users for future AI planning without claiming unfinished AI features."]
-              ].map(([Icon, title, text]) => (
-                <div key={title} className="flex gap-4 rounded-2xl border border-border/70 bg-background/70 p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">{title}</h3>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="border-y border-border/60 bg-card/70 py-16">
-          <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-4 lg:px-8">
-            {[
-              ["12+", "REST modules"],
-              ["100%", "validated input"],
-              ["8", "product areas"],
-              ["0", "AI gimmicks yet"]
-            ].map(([value, label]) => (
-              <div key={label} className="rounded-2xl border border-border/70 bg-background/70 p-6 text-center shadow-sm">
-                <p className="text-4xl font-semibold">{value}</p>
-                <p className="mt-2 text-sm text-muted-foreground">{label}</p>
+                <p><strong>One space.</strong> A little progress, every day.</p>
               </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="grid gap-4 lg:grid-cols-[1fr_0.9fr]">
-            <div className="rounded-[2rem] border border-primary/20 bg-gradient-to-br from-primary via-violet-600 to-slate-900 p-8 text-primary-foreground shadow-[0_20px_70px_rgba(59,130,246,0.25)]">
-              <Sparkles className="h-8 w-8" />
-              <h2 className="mt-5 text-3xl font-semibold">A workspace that feels worth opening every day.</h2>
-              <p className="mt-4 max-w-2xl text-primary-foreground/80">
-                Visitors can see the whole promise before logging in: plan the day, protect routines, measure progress, earn achievements, and keep everything searchable.
-              </p>
-              <Button asChild size="lg" className="mt-8 rounded-full bg-background text-foreground hover:bg-background/90">
-                <Link href="/register">
-                  Create your account <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-              {[
-                [Users, "For focused builders", "Students, creators, founders, and professionals who want one clear command center."],
-                [LockKeyhole, "Privacy-conscious", "Authentication, secure defaults, and protected user-owned data paths are part of the foundation."]
-              ].map(([Icon, title, text]) => (
-                <Card key={title} className="border-border/70 bg-card/80">
-                  <CardHeader>
-                    <Icon className="h-5 w-5 text-primary" />
-                    <CardTitle>{title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-sm leading-6 text-muted-foreground">{text}</CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="pricing" className="border-y border-border/60 bg-muted/40 py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-md rounded-[2rem] border border-primary/10 bg-card/80 p-6 shadow-[0_20px_70px_rgba(15,23,42,0.08)] backdrop-blur">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-xl font-semibold">Momentum Starter</h3>
-                  <p className="text-sm text-muted-foreground">For personal productivity</p>
-                </div>
-                <Badge className="rounded-full bg-primary/10 text-primary">Free</Badge>
+            <div className="lp-hero-visual">
+              <div className="lp-visual-orbit lp-visual-orbit-one" aria-hidden="true" />
+              <div className="lp-visual-orbit lp-visual-orbit-two" aria-hidden="true" />
+              <div className="lp-orbit-scene-frame">
+                <MomentumLandscape />
               </div>
-              <div className="mt-6 space-y-3">
-                {["Tasks, habits, goals, and calendar", "Analytics, achievements, and badges", "Universal search and secure profile"].map((item) => (
-                  <p key={item} className="flex items-center gap-2 text-sm">
-                    <BadgeCheck className="h-4 w-4 text-success" />
-                    {item}
-                  </p>
-                ))}
+              <div className="lp-float-note lp-float-note-top">
+                <span className="lp-note-icon"><Zap size={14} /></span>
+                <span><strong>Find your focus</strong><small>One meaningful move</small></span>
               </div>
-              <Button asChild size="lg" className="mt-6 w-full rounded-full">
-                <Link href="/register">Sign up free</Link>
-              </Button>
+              <div className="lp-float-note lp-float-note-bottom">
+                <span className="lp-note-check"><Check size={13} /></span>
+                <span><strong>Progress, not pressure</strong><small>Your pace is the right pace</small></span>
+              </div>
+              <span className="lp-visual-caption">YOUR PERSONAL MOMENTUM SYSTEM <span>✳</span></span>
             </div>
           </div>
-        </section>
-
-        <section id="faq" className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-          <div className="text-center">
-            <Badge className="mx-auto w-fit rounded-full border-primary/20 bg-primary/10 px-3 py-1">FAQ</Badge>
-            <h2 className="mt-4 text-3xl font-semibold sm:text-4xl">Questions before creating an account?</h2>
-          </div>
-          <div className="mt-10 grid gap-4 md:grid-cols-2">
-            {faqs.map(([question, answer]) => (
-              <Card key={question} className="border-border/70 bg-card/80">
-                <CardHeader>
-                  <CardTitle className="text-base">{question}</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm leading-6 text-muted-foreground">{answer}</CardContent>
-              </Card>
-            ))}
+          <div className="lp-container lp-hero-bottom">
+            <span>ONE WORKSPACE, CONNECTED</span>
+            <div><span>Tasks</span><i /> <span>Habits</span><i /> <span>Goals</span><i /> <span>Reflection</span></div>
+            <a href="#features" aria-label="Scroll to explore features"><ArrowDownRight size={18} /></a>
           </div>
         </section>
 
-        <section className="border-t border-border/60 bg-card/70 py-16">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_0.8fr] lg:px-8">
+        <section className="lp-intro scroll-reveal">
+          <div className="lp-container lp-intro-grid">
+            <SectionLabel>Less juggling. More living.</SectionLabel>
             <div>
-              <Badge className="w-fit rounded-full border-primary/20 bg-primary/10 px-3 py-1">Stay updated</Badge>
-              <h2 className="mt-4 text-3xl font-semibold">Get product updates as Momentum grows.</h2>
-              <p className="mt-3 text-muted-foreground">Notifications, AI planning, and smarter coaching can plug into this foundation next.</p>
+              <h2>Productivity shouldn&apos;t feel like <span>another job.</span></h2>
+              <p>Momentum brings your plans into focus, connects the dots between them, and gives you a place to notice how far you&apos;ve come.</p>
             </div>
-            <form className="flex flex-col gap-3 sm:flex-row lg:self-end">
-              <label className="sr-only" htmlFor="newsletter-email">Email address</label>
-              <input
-                id="newsletter-email"
-                className="h-12 flex-1 rounded-full border border-border/70 bg-background px-4 text-sm outline-none transition focus:ring-2 focus:ring-ring"
-                placeholder="you@example.com"
-                type="email"
-              />
-              <Button type="submit" size="lg" className="rounded-full">
-                Notify me <Bell className="h-4 w-4" />
+            <div className="lp-intro-side">
+              <span className="lp-intro-index">01 <i /> 03</span>
+              <p>Designed for real days—not ideal ones.</p>
+              <a href="#how-it-works">A more human rhythm <ArrowRight size={14} /></a>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-showcase scroll-reveal" id="workspace">
+          <div className="lp-container">
+            <div className="lp-section-heading lp-showcase-heading">
+              <div>
+                <SectionLabel>Your day, in perspective</SectionLabel>
+                <h2>Everything in its <span>right place.</span></h2>
+              </div>
+              <p>Switch between the views that keep your plans connected—from the next small task to the bigger picture.</p>
+            </div>
+            <div className="lp-showcase-frame">
+              <div className="lp-showcase-toolbar">
+                <div className="lp-window-controls"><i /><i /><i /></div>
+                <span className="lp-window-title">momentum / your workspace</span>
+                <span className="lp-window-status"><i /> PRIVATE SPACE</span>
+              </div>
+              <div className="lp-showcase-content">
+                <div className="lp-view-tabs" role="group" aria-label="Workspace preview">
+                  {viewNames.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={activeView === name}
+                      onClick={() => setActiveView(name)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <WorkspacePreview activeView={activeView} onViewChange={setActiveView} />
+              </div>
+            </div>
+            <div className="lp-showcase-footnote"><span><Leaf size={14} /> A preview of your connected workspace</span><span>Explore the views above <ArrowDownRight size={14} /></span></div>
+          </div>
+        </section>
+
+        <section className="lp-features scroll-reveal" id="features">
+          <div className="lp-container">
+            <div className="lp-section-heading lp-features-heading">
+              <div>
+                <SectionLabel>Built around your life</SectionLabel>
+                <h2>One place for the <span>whole picture.</span></h2>
+              </div>
+              <p>Tasks, habits, goals, and reflection work better when they are part of the same picture. Momentum keeps your plans connected and your next step close.</p>
+            </div>
+            <div className="lp-feature-grid">
+              {productModules.map((feature) => {
+                const Icon = feature.icon;
+                return (
+                  <article key={feature.title} className={`lp-feature-card accent-${feature.accent}`}>
+                    <div className="lp-feature-top"><span className="lp-feature-icon"><Icon size={18} /></span><span>{feature.number}</span></div>
+                    <h3>{feature.title}</h3>
+                    <p>{feature.text}</p>
+                    <span className="lp-feature-arrow"><ArrowDownRight size={17} /></span>
+                    <div className="lp-feature-decoration" aria-hidden="true" />
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-method scroll-reveal" id="how-it-works">
+          <div className="lp-container lp-method-layout">
+            <div className="lp-method-copy">
+              <SectionLabel>A rhythm that feels like yours</SectionLabel>
+              <h2>Small steps.<br /><span>Real momentum.</span></h2>
+              <p>No complicated system to maintain. Just a few thoughtful moments that make it easier to begin, continue, and look back with pride.</p>
+              <Button asChild={Link} href="/register" size="lg" className="lp-button-primary">
+                Find your rhythm <ArrowRight size={16} />
               </Button>
-            </form>
+            </div>
+            <div className="lp-step-list">
+              {workflow.map((step, index) => {
+                const Icon = step.icon;
+                return (
+                  <article className="lp-step" key={step.title}>
+                    <span className="lp-step-number">0{index + 1}</span>
+                    <span className="lp-step-icon"><Icon size={18} /></span>
+                    <div><h3>{step.title}</h3><p>{step.text}</p></div>
+                    <ArrowDownRight size={17} className="lp-step-arrow" />
+                  </article>
+                );
+              })}
+              <div className="lp-method-note"><Clock3 size={15} /><span>Progress at your own pace. Always.</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-principles scroll-reveal">
+          <div className="lp-container lp-principles-grid">
+            <div><span className="lp-principle-mark"><Target size={17} /></span><h3>Clarity over clutter</h3><p>Keep the important things close and the noise out of the way.</p></div>
+            <div><span className="lp-principle-mark"><ShieldCheck size={17} /></span><h3>Progress without pressure</h3><p>Build consistency around your real life, not someone else&apos;s routine.</p></div>
+            <div><span className="lp-principle-mark"><Trophy size={17} /></span><h3>Make growth visible</h3><p>Celebrate the small wins that turn into something bigger.</p></div>
+          </div>
+        </section>
+
+        <section className="lp-pricing scroll-reveal" id="pricing">
+          <div className="lp-container lp-pricing-layout">
+            <div>
+              <SectionLabel>A good place to begin</SectionLabel>
+              <h2>Your next chapter<br />starts <span>right here.</span></h2>
+              <p>Start with the essentials. Make Momentum your own, one day at a time.</p>
+              <div className="lp-pricing-assurance"><LockKeyhole size={15} /><span>Your workspace. Your pace. Your progress.</span></div>
+            </div>
+            <div className="lp-plan-card">
+              <div className="lp-plan-top"><span className="lp-plan-icon"><Sprout size={18} /></span><span>YOUR STARTING POINT</span></div>
+              <h3>Momentum Starter</h3>
+              <p className="lp-plan-price">Free <span>to get moving</span></p>
+              <p className="lp-plan-description">Everything you need to bring your day into focus.</p>
+              <ul>
+                {["Tasks, habits, and goals", "A connected daily workspace", "Progress and momentum insights", "A place to build your rhythm"].map((item) => (
+                  <li key={item}><span><Check size={12} /></span>{item}</li>
+                ))}
+              </ul>
+              <Button asChild={Link} href="/register" size="lg" className="lp-button-primary lp-plan-button">
+                Create your free workspace <ArrowRight size={16} />
+              </Button>
+              <p className="lp-plan-footnote">No pressure. Just a fresh start.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-faq scroll-reveal" id="faq">
+          <div className="lp-container lp-faq-layout">
+            <div className="lp-faq-intro">
+              <SectionLabel>Good questions</SectionLabel>
+              <h2>A few things you might be <span>wondering.</span></h2>
+              <p>Still curious? Start your workspace and see how it feels.</p>
+              <Link href="/support">Get in touch <ArrowRight size={14} /></Link>
+            </div>
+            <div className="lp-faq-list">
+              {faqs.map(([question, answer]) => (
+                <details className="lp-faq-item" key={question}>
+                  <summary>{question}<ChevronDown size={17} /></summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-final-cta scroll-reveal">
+          <div className="lp-final-glow" aria-hidden="true" />
+          <div className="lp-container lp-final-content">
+            <span className="lp-final-icon"><Leaf size={19} /></span>
+            <SectionLabel>Your momentum starts here</SectionLabel>
+            <h2>Make today feel a little <span>more yours.</span></h2>
+            <p>A clearer day is closer than you think. Start with one next move.</p>
+            <Button asChild={Link} href="/register" size="lg" className="lp-button-light">
+              Get started for free <ArrowRight size={16} />
+            </Button>
+            <span className="lp-final-note"><Check size={13} /> Free to start <i /> Built for real life</span>
           </div>
         </section>
       </main>
-      <footer className="border-t border-border/60 py-8">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p>Momentum. Build Better Habits. Achieve Bigger Goals.</p>
-          <div className="flex gap-4">
-            <a href="#features" className="transition hover:text-foreground">Features</a>
-            <a href="#pricing" className="transition hover:text-foreground">Pricing</a>
-            <a href="#faq" className="transition hover:text-foreground">FAQ</a>
-            <Link href="/login" className="transition hover:text-foreground">Login</Link>
+      <footer className="lp-footer">
+        <div className="lp-footer-landscape">
+          <div className="lp-footer-landscape-inner">
+            <div className="lp-footer-landscape-copy">
+              <span className="lp-footer-kicker"><i /> THE MOMENTUM WAY</span>
+              <h2>Small steps make<br /><em>beautiful distance.</em></h2>
+            </div>
+            <div className="lp-footer-route" aria-label="A path from focus to rhythm to growth">
+              <svg className="lp-footer-route-art" viewBox="0 0 640 190" fill="none" aria-hidden="true">
+                <path className="lp-footer-hill lp-footer-hill-back" d="M0 119C84 94 105 145 185 116C264 87 287 55 363 82C450 113 493 56 560 73C594 82 621 77 640 66V190H0V119Z" />
+                <path className="lp-footer-hill lp-footer-hill-front" d="M0 145C73 125 105 164 180 143C254 122 292 98 363 122C436 147 479 104 548 115C591 122 620 111 640 102V190H0V145Z" />
+                <path className="lp-footer-route-line" d="M24 161C100 156 92 116 171 130C235 141 245 161 316 144C386 127 382 93 455 103C524 113 535 137 617 104" />
+                <circle className="lp-footer-route-stop" cx="105" cy="127" r="6" />
+                <circle className="lp-footer-route-stop" cx="316" cy="144" r="6" />
+                <circle className="lp-footer-route-stop" cx="518" cy="114" r="6" />
+                <circle className="lp-footer-route-sun" cx="534" cy="48" r="19" />
+                <path className="lp-footer-route-sun-halo" d="M534 18V11M534 85V78M564 48H571M497 48H504M555 27L560 22M508 74L513 69M555 69L560 74M508 22L513 27" />
+              </svg>
+              <div className="lp-footer-route-label lp-footer-route-label-one"><span>01</span> FOCUS</div>
+              <div className="lp-footer-route-label lp-footer-route-label-two"><span>02</span> RHYTHM</div>
+              <div className="lp-footer-route-label lp-footer-route-label-three"><span>03</span> GROWTH</div>
+            </div>
           </div>
+        </div>
+        <div className="lp-container lp-footer-main">
+          <div className="lp-footer-brand">
+            <Link href="/" className="lp-footer-logo">
+              <span className="lp-brand-mark"><Leaf size={16} /></span>
+              <span>Momentum<small>MAKE ROOM TO GROW</small></span>
+            </Link>
+            <p>A calmer space for your<br />next meaningful move.</p>
+            <Link href="/register" className="lp-footer-start">Find your momentum <ArrowRight size={14} /></Link>
+          </div>
+          <div className="lp-footer-links">
+            <div>
+              <span><i>01</i> EXPLORE</span>
+              <a href="#features">Features</a>
+              <a href="#how-it-works">How it works</a>
+              <a href="#pricing">Pricing</a>
+              <a href="#faq">Frequently asked questions</a>
+            </div>
+            <div>
+              <span><i>02</i> YOUR SPACE</span>
+              <Link href="/login">Log in</Link>
+              <Link href="/register">Create an account</Link>
+              <Link href="/support">Contact support</Link>
+            </div>
+          </div>
+        </div>
+        <div className="lp-container lp-footer-bottom">
+          <span>© Momentum. Made for real life.</span>
+          <span className="lp-footer-signoff">A little progress, every day <span className="lp-footer-star">✳</span></span>
+          <a href="#top">BACK TO TOP <ArrowUp size={13} /></a>
         </div>
       </footer>
     </div>

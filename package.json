@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
+    "test": "node --test",
     "lint": "eslint app components config constants features hooks lib models services types utils auth.js proxy.js"
   },
   "dependencies": {
