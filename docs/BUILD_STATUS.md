@@ -38,7 +38,7 @@ The policy and idempotency unit tests do not prove MongoDB isolation or concurre
 
 ## Login-test account status
 
-No test account was created and no random password was generated or saved. The local configuration contains a `MONGODB_URI` but no explicitly test-scoped `MONGODB_TEST_URI`; its database name is not test/sandbox scoped. The Docker executable exists but the Docker daemon is unavailable. The configured database was not contacted, and `.env.local` was not modified or exposed. Seeding an account there would risk creating a test user in a non-disposable database.
+No test account was created and no random password was generated or saved. The local configuration contains a `MONGODB_URI` but no explicitly test-scoped `MONGODB_TEST_URI`; its database name is not test/sandbox scoped. The configured database was not contacted, and `.env.local` was not modified or exposed. Seeding an account there would risk creating a test user in a non-disposable database.
 
 To complete authenticated end-to-end login testing safely, a separate disposable MongoDB URI is required. Then generate credentials locally in ignored test configuration, create the user through the normal registration path, test login and the Personal task flow, and never commit or print the password.
 

@@ -53,7 +53,7 @@ npm run start
 
 ## Deploy
 
-Deploy to Vercel or Docker. Configure all production environment variables in the host, update OAuth callback URLs, update payment webhook URLs, point `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` at the production domain, then verify auth, dashboard, tasks, habits, goals, AI, payments, notifications, billing, admin, SEO, light/dark themes, and responsive views.
+Deploy to Vercel. Configure all production environment variables in the host, update OAuth callback URLs, update payment webhook URLs, point `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` at the production domain, then verify auth, dashboard, tasks, habits, goals, AI, payments, notifications, billing, admin, SEO, light/dark themes, and responsive views.
 
 ## Package Inventory
 
