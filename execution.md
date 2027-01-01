@@ -475,7 +475,10 @@ Implement only selected package [ID] after verifying dependency and gate evidenc
 2. [ ] **IN PROGRESS — E00.4–E00.5:** workspace ownership/migration and planner gaps documented; disposable-DB rehearsal and migration/rollback design remain open.
 3. [ ] **IN PROGRESS — E00.6–E00.8:** both synthetic UX prototypes are available at `/admin/prototypes`; public desk research is recorded in `docs/research/PHASE_0_DESK_RESEARCH.md`, but interviews/pilot intent are not collected; first-wedge/G0 approval remains pending.
 4. [x] **COMPLETE — E01.3a (bounded slice):** added the deny-by-default workspace capability policy and focused tests. No API consumes it yet; resource/team ACLs and integration remain open. No Business route/data enabled; G0 remains open.
-5. [ ] E01.4–E01.7: staged backfill and guarded legacy endpoints, admin separation, consent/export/deletion, approved migration.
+5. [ ] **PARTIAL — E01.2 foundation:** added `WorkspaceInvitation` persistence with hashed tokens, pending-email uniqueness and expiry indexing, plus pure token usability tests. Invite/revoke/accept routes and membership transaction remain open.
+6. [ ] **PARTIAL — E02.1/E02.2 foundation:** added central entitlement snapshots, idempotent AI usage events, daily budget enforcement and read-only entitlement status API; legacy billing remains unchanged. Reconciliation, provider abstraction, kill switch and operational evidence remain open.
+7. [ ] E01.4–E01.7: staged backfill and guarded legacy endpoints, admin separation, consent/export/deletion, approved migration.
+8. [ ] **PARTIAL — E01.4 migration audit:** added admin-only, read-only ownership dry-run for tasks, goals, habits and calendar records. No backfill or destructive migration is enabled; live counts/reconciliation/rollback remain pending.
 6. [ ] E02: safe entitlements, billing compatibility, observability, AI budget baseline and G1.
 7. [x] **PARTIAL SAFETY REMEDIATION — AI-03:** planner calendar writes now use deterministic per-user/task/local-day IDs and reconcile exact duplicate retries. This is not a persisted Action Center or DB concurrency proof; AI-03 remains partial and G2 is not passed.
 8. [ ] E03 → E04 → E05 → E06: first complete Personal slice and G2; do not on-board real company content.
@@ -483,6 +486,34 @@ Implement only selected package [ID] after verifying dependency and gate evidenc
 10. [ ] Select E11 based on evidence, commercialize the validated edition through E12, then evaluate E13 later.
 
 **Do not start by building an agent marketplace, all connectors, native clients, Education or finance/health packs.** These are demand-gated options, not prerequisites for a successful initial release.
+
+## 15A. Remaining code implementation phases
+
+This is the current code-only sequence for the remaining register. It does not turn research, provider credentials, production operations or customer evidence into code-complete claims.
+
+| Code phase | Scope | Exit gate |
+| --- | --- | --- |
+| C0 — Core contract and DB integration | Disposable MongoDB integration suite; workspace authorization on every enabled route; migration/rollback rehearsal; request/audit IDs; API negative matrix. | Cross-tenant read/write/search/export/job tests pass; rollback is demonstrated on synthetic data. |
+| C1 — Personal execution loop | Task/goal/project linkage, planned effort, actual time logs, weekly planned-vs-actual reporting, recurrence, dependencies, capacity/buffer planning, recovery, undo and evidence. | User can capture → plan → work → complete → review one week; stale/conflict/retry cases pass. |
+| C2 — Personal AI safety and quality | Action Center persistence/concurrency, calendar lifecycle, compensation, grounded knowledge retrieval, memory controls, prompt-injection golden tests, cost/latency budgets and manual fallback. | Every tool mutation is approved, authorized, version-checked, auditable and verified at end state. |
+| C3 — Business execution | Organization onboarding, role/resource ACLs, team task ownership, projects/objectives, weekly plans, blockers, reviews, private My Day bridge and aggregate Pulse. | Synthetic organizations pass isolation/offboarding/free-busy/privacy tests and complete a weekly review. |
+| C4 — Selected integrations and platform | One demand-selected OAuth connector, sync/conflict/revoke worker, email/chat/meeting ingestion contract, developer API rate limits/retries/SDK contract, client portal and L&D completion. | Provider sandbox tests pass; revoked/stale/conflicting data fails safely; no unapproved external write. |
+| C5 — Production readiness | Encryption/KMS/secret rotation, backups/restore, load and p95 measurements, accessibility audit, CI/security scans, attachment malware scanning, observability and incident/rollback runbooks. | Measured NFR evidence exists for the enabled slice; unresolved critical findings block release. |
+| C6 — Conditional expansion | Native client, Education isolation, moderated marketplace and wearable/household adapters only after a demand/permission/economics decision. | Each module has a separate approved buyer, permission, safety, cost and pilot gate. |
+
+The effort-tracking feature implemented in this work belongs to **C1** and is intentionally estimate-plus-user-entered-actual, not background time surveillance.
+
+### Current sequence status — 2027-01-01
+
+- **C0 in progress / code foundation implemented:** API guard contract, workspace capability matrix, disposable Mongo test guard, and synthetic reversible ownership rollback helper are present and tested.
+- **C0 database gate remains open:** no `MONGODB_TEST_URI` is configured, so cross-tenant DB tests and live migration/restore rehearsal have not run. The configured application database was not contacted.
+- **C1 complete for this code slice:** personal projects, task links, time-entry history, weekly reporting, capacity/buffer planning and recovery undo passed unit, lint, production-build, disposable-Mongo, authenticated API, ownership, idempotency, and stale-undo acceptance checks.
+- **C2 complete for this code/evidence slice:** persistent calendar proposal draft→execute lifecycle, atomic Action Center review/claim, immutable approved diff, revoke and execution-time budget fail-closed checks, task/calendar allowlists, stale/version checks, audit, post-write verification, guarded compensation metadata, grounded source prompts, prompt-injection golden tests, memory expiry/privacy controls, budget-keyed provider calls, kill switch and manual fallback passed unit, disposable-Mongo concurrency, lint and production-build validation. Real provider samples, broader planner constraints and G2/beta evidence remain open.
+- **C3 in progress for a synthetic Business slice:** least-privilege workspace capabilities, active-member/resource scoping, protected internal ownership fields, aggregate Pulse, private My Day bridge, opt-in declared/free-busy availability and member revocation with project/availability purge are implemented. Disposable-Mongo isolation/offboarding passed; complete weekly-review/onboarding UI and connector-backed availability remain next. No real company data is enabled.
+- **C4 progressed — contract and sandbox slice:** connector scopes/capability gates, read-only cursor/conflict/revoke sync contracts, signed OAuth state/sandbox authorization, normalized email/chat/meeting ingestion with dedupe, developer API rate limiting/version metadata and durable webhook retry/idempotency, approved-deliverable portal sharing, and role-scoped L&D assignments are implemented. Real provider token exchange/adapters, SDK/MCP packaging and external data remain disabled.
+- **C5 code slice extended:** provider payment-event dedupe/order protection, failed/refunded payment reconciliation, renewal state handling, idempotent checkout/invoices, user-scoped support cases, owner-only Business workspace billing/seat entitlements, backup/restore manifest validation, p95 performance budgets, accessibility/security contracts, and redacted audit metadata are implemented. Real payment sandbox reconciliation, tax/legal/support approval, restore/load/accessibility drills and production billing approval remain disabled.
+- **C6 started — conditional registry:** permission-scoped feature-gated entries and install/revoke state exist for the candidate browser, native, developer, education, marketplace and wearable modules. No deferred module is enabled by default; actual expansion remains behind demand, permission and economics gates.
+- **Next phase:** collect C5 external operational/commercial evidence and choose at most one C6 module only after its buyer, permission, economics and disposable-pilot gate is approved. Broader PRD criteria remain tracked as partial/missing in the requirement register.
 
 ## 16. Full requirement traceability register (initial)
 

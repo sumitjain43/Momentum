@@ -1,5 +1,6 @@
 import "@/styles/globals.css";
 import { AppProviders } from "@/components/providers";
+import { PwaRegister } from "@/components/pwa-register";
 
 /* global URL */
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -49,7 +50,7 @@ export default function RootLayout({ children }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
-        <AppProviders>{children}</AppProviders>
+        <AppProviders><PwaRegister />{children}</AppProviders>
       </body>
     </html>
   );

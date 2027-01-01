@@ -13,6 +13,8 @@ const PaymentSchema = new mongoose.Schema(
     razorpayOrderId: String,
     razorpayPaymentId: String,
     razorpaySignature: String,
+    checkoutIdempotencyKey: { type: String, trim: true, maxlength: 180, select: false },
+    verificationClaimedAt: { type: Date, default: null },
     failureReason: String,
     method: String,
     rawPayload: { type: mongoose.Schema.Types.Mixed, default: {} }
@@ -21,5 +23,6 @@ const PaymentSchema = new mongoose.Schema(
 );
 
 PaymentSchema.index({ provider: 1, transactionId: 1 });
+PaymentSchema.index({ userId: 1, checkoutIdempotencyKey: 1 }, { unique: true, sparse: true, name: "payment_checkout_idempotency" });
 
 export const Payment = mongoose.models.Payment || mongoose.model("Payment", PaymentSchema);

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test": "node --test",
+    "test:integration": "node --test tests/integration/mongodb.test.mjs tests/integration/action-center-concurrency.test.mjs tests/integration/business-isolation.test.mjs tests/integration/billing-idempotency.test.mjs",
     "lint": "eslint app components config constants features hooks lib models services types utils auth.js proxy.js"
   },
   "dependencies": {

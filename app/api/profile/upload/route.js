@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { auth } from "@/auth";
 import { apiError, AppError } from "@/lib/errors";
+import { isAllowedUpload, MAX_ATTACHMENT_BYTES } from "@/lib/attachment-policy.mjs";
 
 export async function POST(request) {
   try {
@@ -9,11 +10,15 @@ export async function POST(request) {
 
     const formData = await request.formData();
     const file = formData.get("file");
-    const type = formData.get("type") || "profileImage";
-    const userId = request.nextUrl.searchParams.get("userId") || session.user.id;
+    const type = String(formData.get("type") || "profileImage");
+    const userId = session.user.id;
 
     if (!file || typeof file.arrayBuffer !== "function") {
       throw new AppError("A valid file is required.", 400);
+    }
+    if (!["profileImage", "coverImage"].includes(type)) throw new AppError("Unsupported image upload type.", 422);
+    if (Number(file.size) > MAX_ATTACHMENT_BYTES || !isAllowedUpload({ type, contentType: file.type, size: file.size })) {
+      throw new AppError("Only JPEG, PNG or WebP images up to 25 MB are allowed.", 422);
     }
 
     const folder = type === "coverImage" ? "momentum/cover-images" : "momentum/profile-images";

@@ -102,7 +102,7 @@ export async function generateCoachAdvice(user, kind = "daily") {
   const fallback = localAdvice(kind, context);
 
   try {
-    const result = await generateGeminiText(buildAdvicePrompt(kind, context), { responseMimeType: "application/json", temperature: 0.4 });
+    const result = await generateGeminiText(buildAdvicePrompt(kind, context), { actor: user, workflow: `ai.coach.${kind}`, requestKey: `coach:${user}:${kind}:${cacheKey}`, responseMimeType: "application/json", temperature: 0.4 });
     if (!result.text) return setCachedAIResponse(cacheKey, { ...fallback, source: "local", context });
     const parsed = JSON.parse(result.text.replace(/^```json\s*/i, "").replace(/```$/i, "").trim());
     return setCachedAIResponse(cacheKey, { ...fallback, ...parsed, source: "gemini", model: result.model, context });

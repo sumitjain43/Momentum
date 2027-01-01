@@ -9,7 +9,9 @@ const WorkspaceMembershipSchema = new mongoose.Schema(
     role: { type: String, enum: ["owner", "admin", "team_lead", "member", "guest"], required: true },
     status: { type: String, enum: ["active", "invited", "revoked"], default: "active", index: true },
     invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
-    joinedAt: { type: Date, default: null }
+    joinedAt: { type: Date, default: null },
+    revokedAt: { type: Date, default: null },
+    revokedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }
   },
   schemaOptions()
 );

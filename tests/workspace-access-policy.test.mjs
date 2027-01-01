@@ -20,13 +20,16 @@ describe("workspace capability policy", () => {
     assert.equal(hasWorkspaceCapability(admin, workspaceCapabilities.manageBilling), false);
   });
 
-  it("denies broad workspace-management capabilities to team leads, members, and guests", () => {
-    for (const role of ["team_lead", "member", "guest"]) {
-      const membership = { role, status: "active" };
-      for (const capability of Object.values(workspaceCapabilities)) {
-        assert.equal(hasWorkspaceCapability(membership, capability), false, `${role} must not receive ${capability}`);
-      }
-    }
+  it("grants only the least-privilege execution capabilities to team leads, members, and guests", () => {
+    assert.equal(hasWorkspaceCapability({ role: "team_lead", status: "active" }, workspaceCapabilities.viewWorkspace), true);
+    assert.equal(hasWorkspaceCapability({ role: "team_lead", status: "active" }, workspaceCapabilities.manageExecution), true);
+    assert.equal(hasWorkspaceCapability({ role: "team_lead", status: "active" }, workspaceCapabilities.writeReview), true);
+    assert.equal(hasWorkspaceCapability({ role: "member", status: "active" }, workspaceCapabilities.viewWorkspace), true);
+    assert.equal(hasWorkspaceCapability({ role: "member", status: "active" }, workspaceCapabilities.manageExecution), false);
+    assert.equal(hasWorkspaceCapability({ role: "member", status: "active" }, workspaceCapabilities.writeReview), true);
+    assert.equal(hasWorkspaceCapability({ role: "guest", status: "active" }, workspaceCapabilities.viewWorkspace), true);
+    assert.equal(hasWorkspaceCapability({ role: "guest", status: "active" }, workspaceCapabilities.manageExecution), false);
+    assert.equal(hasWorkspaceCapability({ role: "guest", status: "active" }, workspaceCapabilities.writeReview), false);
   });
 
   it("denies inactive memberships, unknown roles, and unknown capabilities", () => {
@@ -36,5 +39,26 @@ describe("workspace capability policy", () => {
     assert.equal(hasWorkspaceCapability({ role: "owner", status: "active" }, "workspace:read-all"), false);
     assert.equal(hasWorkspaceCapability({ role: "owner", status: "active" }, "toString"), false);
     assert.equal(hasWorkspaceCapability(null, workspaceCapabilities.manageSettings), false);
+  });
+
+  it("keeps the authorization matrix explicit for every role/capability pair", () => {
+    const allowed = {
+      owner: new Set(Object.values(workspaceCapabilities)),
+      admin: new Set([
+        workspaceCapabilities.viewWorkspace,
+        workspaceCapabilities.manageExecution,
+        workspaceCapabilities.writeReview,
+        workspaceCapabilities.manageSettings,
+        workspaceCapabilities.manageMembers
+      ]),
+      team_lead: new Set([workspaceCapabilities.viewWorkspace, workspaceCapabilities.manageExecution, workspaceCapabilities.writeReview]),
+      member: new Set([workspaceCapabilities.viewWorkspace, workspaceCapabilities.writeReview]),
+      guest: new Set([workspaceCapabilities.viewWorkspace])
+    };
+    for (const [role, capabilities] of Object.entries(allowed)) {
+      for (const capability of Object.values(workspaceCapabilities)) {
+        assert.equal(hasWorkspaceCapability({ role, status: "active" }, capability), capabilities.has(capability), `${role}:${capability}`);
+      }
+    }
   });
 });

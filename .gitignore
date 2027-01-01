@@ -1,5 +1,6 @@
 node_modules
 .next
+.next*/
 out
 .env*.local
 .env
@@ -11,3 +12,12 @@ node_modules/
 .next/
 tmp/
 .env
+
+# Local test/build artifacts and disposable scripts
+tmp-test-upload.mjs
+*.test-output
+*.coverage
+
+# Local secrets and generated reports
+.envrc
+*.local.json

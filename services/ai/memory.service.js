@@ -2,6 +2,7 @@ import { connectDb } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { AIMemory, PromptHistory, Timeline, memoryCategories } from "@/models/AIModels";
 import { generateGeminiText, parseJsonResponse } from "@/services/ai/gemini.service";
+import crypto from "node:crypto";
 
 const eventPatterns = [
   { pattern: /\b(birthday|anniversary)\b/i, category: "personal", importance: 8 },
@@ -59,7 +60,7 @@ export async function listMemories(user, searchParams = {}) {
   await connectDb();
   const page = Math.max(Number(getSearchParam(searchParams, "page", 1)), 1);
   const limit = Math.min(Math.max(Number(getSearchParam(searchParams, "limit", 20)), 1), 100);
-  const query = { user, isDeleted: false };
+  const query = { user, isDeleted: false, $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] };
   const category = getSearchParam(searchParams, "category");
   const pinned = getSearchParam(searchParams, "pinned");
   const q = getSearchParam(searchParams, "q") || getSearchParam(searchParams, "search");
@@ -121,7 +122,7 @@ export async function extractMemories(user, text, source = { type: "reflection" 
   let aiResult = null;
 
   try {
-    aiResult = await generateGeminiText(buildExtractionPrompt(text), { responseMimeType: "application/json", temperature: 0.1 });
+    aiResult = await generateGeminiText(buildExtractionPrompt(text), { actor: user, workflow: "ai.memory.extract", requestKey: `memory:${user}:${crypto.createHash("sha256").update(String(text)).digest("hex").slice(0, 40)}`, responseMimeType: "application/json", temperature: 0.1 });
     extracted = parseJsonResponse(aiResult.text, extracted);
   } finally {
     await PromptHistory.create({

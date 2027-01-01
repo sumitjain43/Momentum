@@ -1,0 +1,9 @@
+import { AppError } from "@/lib/errors";
+import { URL } from "node:url";
+import { connectDb } from "@/lib/db";
+import { MarketWatch } from "@/models/MarketWatch";
+import { allowedSource } from "@/lib/market-intelligence.mjs";
+
+function safeUrl(value) { try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url : null; } catch { return null; } }
+export async function createMarketWatch(user, input) { if (!String(input?.topic || "").trim() || !["career", "business"].includes(input.purpose)) throw new AppError("Topic and supported purpose are required.", 422); if (input.purpose === "business" && !input.workspace) throw new AppError("Business watchlists require a workspace.", 422); await connectDb(); return MarketWatch.create({ user, topic: input.topic, geography: input.geography || "", purpose: input.purpose, workspace: input.workspace || null, sourceAllowlist: input.sourceAllowlist || [], cadence: input.cadence || "manual" }); }
+export async function addMarketObservations(user, id, observations = []) { await connectDb(); const watch = await MarketWatch.findOne({ _id: id, user, status: "active" }); if (!watch) throw new AppError("Market watch not found.", 404); const clean = observations.map((item) => { const url = safeUrl(item.url); if (!url || !allowedSource(url.toString(), watch.sourceAllowlist)) throw new AppError("Observation source is not allowed.", 422); return { url: url.toString(), title: String(item.title || "").trim(), observedAt: item.observedAt || new Date(), publicationDate: item.publicationDate || null, sourceType: String(item.sourceType || "public_web"), classification: item.classification === "commentary" ? "commentary" : "fact", summary: String(item.summary || "").trim(), lastCheckedAt: new Date() }; }); const seen = new Set(watch.items.map((item) => item.url)); watch.items.push(...clean.filter((item) => !seen.has(item.url))); await watch.save(); return watch; }

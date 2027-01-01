@@ -12,7 +12,8 @@ export async function POST(request) {
   try {
     const userId = await requireAuth();
     const payload = validate(checkoutSchema, await request.json());
-    const checkout = await createCheckout(userId, payload.billingCycle);
+    const idempotencyKey = request.headers.get("x-idempotency-key")?.trim() || null;
+    const checkout = await createCheckout(userId, payload.billingCycle, idempotencyKey);
     return apiSuccess(checkout, "Checkout created.");
   } catch (error) {
     return handleRouteError(error);

@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import crypto from "node:crypto";
 import { AppError } from "@/lib/errors";
 import { connectDb } from "@/lib/db";
 import {
@@ -6,8 +8,22 @@ import {
 } from "@/lib/ai-agent-approval.mjs";
 import { CalendarEvent } from "@/models/CalendarEvent";
 import { Task } from "@/models/Task";
+import { TaskDependency } from "@/models/TaskDependency";
+import { CalendarPlanProposal } from "@/models/CalendarPlanProposal";
+import { orderTasksByDependencies } from "@/lib/task-dependencies.mjs";
+import { recordAuditEvent } from "@/services/audit-event.service";
 
 const priorityOrder = { urgent: 0, high: 1, medium: 2, low: 3 };
+let calendarProposalIndexesPromise;
+
+function validId(id, label) { if (!mongoose.Types.ObjectId.isValid(id)) throw new AppError(`${label} not found.`, 404); }
+function ensureCalendarProposalIndexes() {
+  calendarProposalIndexesPromise ||= CalendarPlanProposal.createIndexes().catch((error) => { calendarProposalIndexesPromise = null; throw error; });
+  return calendarProposalIndexesPromise;
+}
+async function auditProposal(item, action, metadata = {}) {
+  try { await recordAuditEvent({ actor: item.user, action, entityType: "calendar_plan_proposal", entityId: item._id, metadata }); } catch { /* audit is best effort after the state transition */ }
+}
 
 function taskDuration(task) {
   const estimate = Number(task.estimatedDuration) || 30;
@@ -72,6 +88,10 @@ export async function createTaskPlan(user, input) {
   const alreadyScheduledIds = new Set(
     events.filter((event) => event.sourceType === "task" && event.sourceId).map((event) => String(event.sourceId))
   );
+  const dependencies = await TaskDependency.find({ user, successor: { $in: tasks.map((task) => task._id) }, kind: "blocks" })
+    .select("predecessor successor")
+    .lean();
+  const dependencyPlan = orderTasksByDependencies(tasks, dependencies, alreadyScheduledIds);
   const blockers = events
     .map((event) => ({ start: new Date(event.start), end: eventEnd(event, dayEnd) }))
     .filter((event) => event.end > event.start);
@@ -79,12 +99,16 @@ export async function createTaskPlan(user, input) {
   const unscheduled = [];
   let cursor = startAt;
 
-  for (const task of tasks) {
+  for (const task of tasks.filter((item) => alreadyScheduledIds.has(String(item._id)))) {
     const durationMinutes = taskDuration(task);
-    if (alreadyScheduledIds.has(String(task._id))) {
-      unscheduled.push({ taskId: String(task._id), title: task.title, durationMinutes, reason: "Already scheduled on this day." });
-      continue;
-    }
+    unscheduled.push({ taskId: String(task._id), title: task.title, durationMinutes, reason: "Already scheduled on this day." });
+  }
+  for (const task of dependencyPlan.blocked) {
+    const durationMinutes = taskDuration(task);
+    unscheduled.push({ taskId: String(task._id), title: task.title, durationMinutes, reason: "A blocking task is not schedulable in this plan." });
+  }
+  for (const task of dependencyPlan.ordered) {
+    const durationMinutes = taskDuration(task);
 
     let candidate = new Date(cursor);
     let scheduled = false;
@@ -121,6 +145,27 @@ export async function createTaskPlan(user, input) {
     window: { start: startAt, end: windowEnd },
     availableTaskCount: tasks.length
   };
+}
+
+export async function createTaskPlanDraft(user, input) {
+  await connectDb();
+  await ensureCalendarProposalIndexes();
+  const idempotencyKey = String(input.idempotencyKey || `planner:${crypto.createHash("sha256").update(JSON.stringify({ dayStart: input.dayStart, dayEnd: input.dayEnd, startAt: input.startAt, windowMinutes: input.windowMinutes, taskIds: input.taskIds || [] })).digest("hex")}`);
+  const existing = await CalendarPlanProposal.findOne({ user, idempotencyKey }).lean();
+  if (existing) return { ...existing.inputSnapshot, items: existing.items, unscheduled: existing.unscheduled, availableTaskCount: existing.inputSnapshot.availableTaskCount, proposalId: String(existing._id), proposalStatus: existing.status, expiresAt: existing.expiresAt };
+  const plan = await createTaskPlan(user, input);
+  const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  try {
+    const proposal = await CalendarPlanProposal.create({ user, idempotencyKey, inputSnapshot: { dayStart: input.dayStart, dayEnd: input.dayEnd, startAt: input.startAt, windowMinutes: input.windowMinutes, taskIds: input.taskIds || null, availableTaskCount: plan.availableTaskCount }, items: plan.items, unscheduled: plan.unscheduled, expiresAt });
+    await auditProposal(proposal, "ai.calendar_plan.drafted", { itemCount: plan.items.length });
+    return { ...plan, proposalId: String(proposal._id), proposalStatus: proposal.status, expiresAt };
+  } catch (error) {
+    if (error.code === 11000) {
+      const proposal = await CalendarPlanProposal.findOne({ user, idempotencyKey }).lean();
+      return { ...proposal.inputSnapshot, items: proposal.items, unscheduled: proposal.unscheduled, proposalId: String(proposal._id), proposalStatus: proposal.status, expiresAt: proposal.expiresAt };
+    }
+    throw error;
+  }
 }
 
 export async function approveTaskPlan(user, input) {
@@ -180,6 +225,7 @@ export async function approveTaskPlan(user, input) {
   if (!unchanged) throw new AppError("Tasks or calendar availability changed. Create and review a new draft before approving.", 409);
 
   const events = [];
+  const createdFreshIds = [];
   for (const item of plan.items) {
     const eventId = eventIds.get(item.taskId);
     const eventData = {
@@ -197,10 +243,11 @@ export async function approveTaskPlan(user, input) {
     try {
       const [event] = await CalendarEvent.create([eventData]);
       events.push(event);
+      createdFreshIds.push(String(event._id));
     } catch (error) {
       if (error?.code !== 11000) {
         if (events.length) {
-          throw new AppError("The plan was only partially saved. Review your calendar before retrying.", 503);
+          throw new AppError("The plan was only partially saved. Review your calendar before retrying.", 503, { createdIds: createdFreshIds });
         }
         throw error;
       }
@@ -222,6 +269,59 @@ export async function approveTaskPlan(user, input) {
   return {
     created: events.map((event) => ({ id: String(event._id), title: event.title, start: event.start, end: event.end })),
     unscheduled: plan.unscheduled,
+    createdFreshIds,
     replayed: false
   };
+}
+
+export async function approveTaskPlanProposal(user, input) {
+  validId(input.proposalId, "Calendar plan proposal");
+  await connectDb();
+  await ensureCalendarProposalIndexes();
+  const loaded = await CalendarPlanProposal.findOne({ _id: input.proposalId, user });
+  if (!loaded) throw new AppError("Calendar plan proposal not found.", 404);
+  if (loaded.status === "executed") return { ...loaded.result, proposalId: String(loaded._id), replayed: true };
+  if (loaded.status === "executing") throw new AppError("Calendar plan approval is already in progress.", 409);
+  if (loaded.status !== "draft") throw new AppError("This calendar plan is no longer actionable.", 409);
+  if (new Date(loaded.expiresAt) <= new Date()) {
+    await CalendarPlanProposal.updateOne({ _id: loaded._id, user, status: "draft" }, { $set: { status: "expired", executionOutcome: "failed" } });
+    throw new AppError("Calendar plan proposal expired.", 409);
+  }
+  const claimed = await CalendarPlanProposal.findOneAndUpdate(
+    { _id: loaded._id, user, status: "draft", expiresAt: { $gt: new Date() } },
+    { $set: { status: "executing", approvedAt: new Date() }, $inc: { executionAttempt: 1 } },
+    { new: true }
+  );
+  if (!claimed) throw new AppError("Calendar plan was claimed by another approval.", 409);
+  const approvalInput = { dayStart: input.dayStart, dayEnd: input.dayEnd, startAt: input.startAt, windowMinutes: input.windowMinutes, expectedItems: input.expectedItems };
+  try {
+    const result = await approveTaskPlan(user, approvalInput);
+    for (const created of result.created) {
+      const event = await CalendarEvent.findOne({ _id: created.id, user, isDeleted: false }).lean();
+      const expectedTask = input.expectedItems.find((item) => taskDayCalendarEventId(user, item.taskId, input.dayStart) === created.id);
+      if (!event || !expectedTask || !isMatchingTaskPlanCalendarEvent(event, { userId: user, taskId: expectedTask.taskId, title: expectedTask.title, start: expectedTask.start, end: expectedTask.end })) throw new AppError("Calendar end state could not be verified.", 503);
+    }
+    claimed.status = "executed";
+    claimed.executionOutcome = "verified";
+    claimed.executedAt = new Date();
+    claimed.result = result;
+    claimed.verification = { checkedAt: new Date(), eventCount: result.created.length, replayed: Boolean(result.replayed) };
+    await claimed.save();
+    await auditProposal(claimed, "ai.calendar_plan.executed", { outcome: "verified", attempt: claimed.executionAttempt });
+    return { ...result, proposalId: String(claimed._id), replayed: false };
+  } catch (error) {
+    const createdIds = Array.isArray(error.details?.createdIds) ? error.details.createdIds : [];
+    let compensation = null;
+    if (createdIds.length) {
+      const deleted = await CalendarEvent.updateMany({ _id: { $in: createdIds }, user, isDeleted: false }, { $set: { isDeleted: true, deletedAt: new Date() } });
+      compensation = { attempted: true, applied: deleted.modifiedCount === createdIds.length, createdIds };
+    }
+    claimed.status = "failed";
+    claimed.executionOutcome = createdIds.length ? "partial" : "failed";
+    claimed.error = String(error.message || error).slice(0, 2000);
+    claimed.compensation = compensation;
+    await claimed.save();
+    await auditProposal(claimed, "ai.calendar_plan.failed", { outcome: claimed.executionOutcome });
+    throw error;
+  }
 }

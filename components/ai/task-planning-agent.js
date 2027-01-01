@@ -60,7 +60,7 @@ export function TaskPlanningAgent() {
       const response = await fetch("/api/ai/agent/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(getRequestWindow())
+        body: JSON.stringify({ ...getRequestWindow(), idempotencyKey: `planner:${date}:${time}:${windowMinutes}` })
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message || "The planning draft could not be created.");
@@ -85,6 +85,7 @@ export function TaskPlanningAgent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...getRequestWindow(),
+          proposalId: plan.proposalId,
           expectedItems: plan.items
             .filter((item) => selectedTaskIds.includes(item.taskId))
             .map(({ taskId, title, start, end }) => ({ taskId, title, start, end }))

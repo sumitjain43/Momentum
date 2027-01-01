@@ -67,6 +67,13 @@ This is a repository inspection, not a penetration test, database migration rehe
 - Focused unit tests cover deterministic IDs and exact-result matching. A real MongoDB concurrency/partial-write test was not run: `.env.local` exposes only a non-test `MONGODB_URI` configuration, no `MONGODB_TEST_URI` is configured, and the local Docker daemon is unavailable. No database was contacted or account seeded.
 - This reduces duplicate-write risk but does not complete AI-03: there is still no persisted proposal lifecycle, expiry/rejection, immutable server-held reviewed diff, or full execution verification.
 
+### C0 code-sequence follow-up — 2027-01-01
+
+- The C0 foundation now has an explicit `npm test` command with 35 passing tests and one intentionally skipped disposable-Mongo test. The skipped test is opt-in and refuses the application URI or a non-test database name.
+- A static contract test checks that every non-public API route declares an authentication, admin, API-key, or signed-token guard. This is source-level coverage, not a substitute for authenticated endpoint integration tests.
+- Ownership backfill now has a synthetic reversible plan/rollback primitive with unit coverage. No live migration, restore, or rollback was executed because no disposable MongoDB URI is configured.
+- `npm run lint`, `npm run test:integration` (safe skip), and `npm run build` pass. The build reports only the existing stale Browserslist data warning.
+
 ## Baseline commands and environment
 
 | Check | Result | Notes |

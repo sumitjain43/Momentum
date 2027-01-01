@@ -31,9 +31,16 @@ const TaskSchema = new mongoose.Schema(
     description: { type: String, trim: true, default: "", text: true },
     priority: { type: String, enum: priorityValues, default: "medium", index: true },
     category: { type: ObjectId, ref: "Category", default: null, index: true },
+    project: { type: ObjectId, ref: "PersonalProject", default: null, index: true },
+    goal: { type: ObjectId, ref: "Goal", default: null, index: true },
+    goalMilestone: { type: ObjectId, ref: "GoalMilestone", default: null, index: true },
+    parentTask: { type: ObjectId, ref: "Task", default: null, index: true },
     deadline: { type: Date, default: null, index: true },
     reminderTime: { type: Date, default: null, index: true },
     estimatedDuration: { type: Number, min: 0, default: 0 },
+    actualDuration: { type: Number, min: 0, max: 10080, default: null },
+    completionNote: { type: String, trim: true, maxlength: 4000, default: "" },
+    evidence: [{ type: String, trim: true, maxlength: 2000 }],
     tags: [{ type: String, trim: true, lowercase: true, index: true }],
     color: { type: String, trim: true, default: "#2563eb" },
     notes: { type: String, trim: true, default: "", text: true },
@@ -41,6 +48,8 @@ const TaskSchema = new mongoose.Schema(
     status: { type: String, enum: taskStatusValues, default: "todo", index: true },
     completionPercentage: { type: Number, min: 0, max: 100, default: 0 },
     recurringRule: { type: RecurringRuleSchema, default: () => ({}) },
+    recurrenceSeriesId: { type: ObjectId, ref: "Task", default: null, index: true },
+    occurrenceAt: { type: Date, default: null, index: true },
     completedAt: { type: Date, default: null },
     archivedAt: { type: Date, default: null },
     pinned: { type: Boolean, default: false, index: true },
@@ -53,6 +62,9 @@ const TaskSchema = new mongoose.Schema(
 TaskSchema.index({ user: 1, status: 1, deadline: 1, isDeleted: 1 });
 TaskSchema.index({ user: 1, priority: 1, isDeleted: 1 });
 TaskSchema.index({ user: 1, tags: 1, isDeleted: 1 });
+TaskSchema.index({ user: 1, project: 1, status: 1, isDeleted: 1 });
+TaskSchema.index({ user: 1, goal: 1, goalMilestone: 1, isDeleted: 1 });
+TaskSchema.index({ user: 1, recurrenceSeriesId: 1, occurrenceAt: 1 }, { unique: true, sparse: true });
 TaskSchema.index({ title: "text", description: "text", notes: "text", tags: "text" });
 
 export const Task = registerModel("Task", TaskSchema);

@@ -15,6 +15,7 @@ const memorySchema = z.object({
   relatedTask: z.string().nullable().optional(),
   relatedHabit: z.string().nullable().optional(),
   futureReminder: z.coerce.date().nullable().optional(),
+  expiresAt: z.coerce.date().nullable().optional(),
   aiConfidence: z.number().min(0).max(1).optional(),
   pinned: z.boolean().optional(),
   tags: z.array(z.string().trim()).optional()

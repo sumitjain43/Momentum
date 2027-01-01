@@ -17,6 +17,7 @@ export function AnalyticsPage() {
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [workSummary, setWorkSummary] = useState(null);
 
   useEffect(() => {
     async function loadData() {
@@ -25,15 +26,17 @@ export function AnalyticsPage() {
       const results = await Promise.allSettled([
         apiClient.get("/tasks", { params: { limit: 50 } }),
         apiClient.get("/habits", { params: { limit: 50 } }),
-        apiClient.get("/goals", { params: { limit: 50 } })
+        apiClient.get("/goals", { params: { limit: 50 } }),
+        apiClient.get("/analytics/work-hours")
       ]);
 
       if (results[0].status === "fulfilled") setTasks(getItems(results[0].value));
       if (results[1].status === "fulfilled") setHabits(getItems(results[1].value));
       if (results[2].status === "fulfilled") setGoals(getItems(results[2].value));
+      if (results[3].status === "fulfilled") setWorkSummary(results[3].value.data?.data?.summary || null);
 
       const failures = results
-        .map((result, index) => (result.status === "rejected" ? ["Tasks", "Habits", "Goals"][index] : null))
+        .map((result, index) => (result.status === "rejected" ? ["Tasks", "Habits", "Goals", "Work hours"][index] : null))
         .filter(Boolean);
       if (failures.length) setError(`The analytics feed could not load ${failures.join(", ")}.`);
       setLoading(false);
@@ -107,6 +110,15 @@ export function AnalyticsPage() {
       </div>
 
       <ActivityHeatmap items={allActivity} title="actions" />
+
+      <Card>
+        <CardHeader><CardTitle>Weekly work hours</CardTitle></CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-3">
+          <div><p className="text-sm text-muted-foreground">Planned</p><p className="text-2xl font-semibold">{workSummary ? `${(workSummary.plannedMinutes / 60).toFixed(1)}h` : "..."}</p></div>
+          <div><p className="text-sm text-muted-foreground">Logged actual</p><p className="text-2xl font-semibold">{workSummary ? `${(workSummary.loggedMinutes / 60).toFixed(1)}h` : "..."}</p></div>
+          <div><p className="text-sm text-muted-foreground">Completed task work</p><p className="text-2xl font-semibold">{workSummary ? workSummary.completedTasks : "..."}</p></div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

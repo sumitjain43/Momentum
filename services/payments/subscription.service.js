@@ -9,6 +9,7 @@ import { AIUsageEvent } from "@/models/AIUsageEvent";
 import { createInvoice } from "@/services/payments/invoice.service";
 import { createRazorpayOrder, createRazorpaySubscription, cancelRazorpaySubscription, verifyRazorpayPaymentSignature } from "@/services/payments/razorpay.service";
 import { FREE_AI_DAILY_LIMIT, PLANS, PREMIUM_FEATURES } from "@/services/payments/plans";
+import { upsertEntitlement } from "@/services/entitlement.service";
 
 function dateKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
@@ -148,17 +149,31 @@ export async function activateTestSubscription(userId, billingCycle = "yearly") 
   return getSubscriptionOverview(userId);
 }
 
-export async function createCheckout(userId, billingCycle = "monthly") {
+export async function createCheckout(userId, billingCycle = "monthly", idempotencyKey = null) {
   await connectDb();
   const plan = billingCycle === "yearly" ? PLANS.momentum_brain_yearly : PLANS.momentum_brain_monthly;
+  if (idempotencyKey) {
+    const existing = await Payment.findOne({ userId, checkoutIdempotencyKey: idempotencyKey }).select("+checkoutIdempotencyKey").lean();
+    if (existing?.rawPayload?.id) return { order: existing.rawPayload, paymentId: existing._id, keyId: process.env.RAZORPAY_KEY_ID, plan, replayed: true };
+  }
   const receipt = `mom_${String(userId).slice(-8)}_${Date.now().toString(36)}`;
-  const payment = await Payment.create({ userId, planKey: "momentum_brain", amount: plan.price, status: "created", provider: "razorpay" });
-  const order = await createRazorpayOrder({ amount: plan.price, receipt, notes: { userId: String(userId), paymentId: String(payment._id), billingCycle } });
+  let payment;
+  try { payment = await Payment.create({ userId, planKey: "momentum_brain", amount: plan.price, status: "created", provider: "razorpay", checkoutIdempotencyKey: idempotencyKey || undefined }); }
+  catch (error) {
+    if (error.code === 11000 && idempotencyKey) {
+      const existing = await Payment.findOne({ userId, checkoutIdempotencyKey: idempotencyKey }).select("+checkoutIdempotencyKey").lean();
+      if (existing?.rawPayload?.id) return { order: existing.rawPayload, paymentId: existing._id, keyId: process.env.RAZORPAY_KEY_ID, plan, replayed: true };
+    }
+    throw error;
+  }
+  let order;
+  try { order = await createRazorpayOrder({ amount: plan.price, receipt, notes: { userId: String(userId), paymentId: String(payment._id), billingCycle } }); }
+  catch (error) { await Payment.updateOne({ _id: payment._id }, { $set: { status: "failed", failureReason: String(error.message || "Checkout failed").slice(0, 500) } }); throw error; }
   payment.razorpayOrderId = order.id;
   payment.transactionId = order.id;
   payment.rawPayload = order;
   await payment.save();
-  return { order, paymentId: payment._id, keyId: process.env.RAZORPAY_KEY_ID, plan };
+  return { order, paymentId: payment._id, keyId: process.env.RAZORPAY_KEY_ID, plan, replayed: false };
 }
 
 export async function createProviderSubscription(userId, billingCycle = "monthly") {
@@ -176,6 +191,14 @@ export async function confirmRazorpayPayment(userId, payload) {
   if (!valid) throw new AppError("Payment verification failed.", 400);
   const payment = await Payment.findOne({ userId, razorpayOrderId: payload.orderId });
   if (!payment) throw new AppError("Payment not found.", 404);
+  if (payment.status === "success" && payment.razorpayPaymentId === payload.paymentId && payment.subscriptionId) return getSubscriptionOverview(userId);
+  if (payment.status === "success" && payment.razorpayPaymentId !== payload.paymentId) throw new AppError("Payment has already been confirmed with a different transaction.", 409);
+  const claimed = await Payment.findOneAndUpdate({ _id: payment._id, status: "created" }, { $set: { status: "pending", verificationClaimedAt: new Date() } }, { new: true });
+  if (!claimed) {
+    const current = await Payment.findById(payment._id).lean();
+    if (current?.status === "success" && current.razorpayPaymentId === payload.paymentId && current.subscriptionId) return getSubscriptionOverview(userId);
+    throw new AppError("Payment verification is already in progress.", 409);
+  }
   const expiryDate = addDays(payload.billingCycle === "yearly" ? 365 : 30);
   const subscription = await Subscription.create({ userId, planKey: "momentum_brain", billingCycle: payload.billingCycle || "monthly", status: "active", startDate: new Date(), expiryDate, renewalDate: expiryDate, provider: "razorpay", lastTransactionId: payload.paymentId });
   payment.status = "success";
@@ -188,6 +211,7 @@ export async function confirmRazorpayPayment(userId, payload) {
   await createInvoice({ userId, subscriptionId: subscription._id, paymentId: payment._id, planKey: "momentum_brain", amount: payment.amount });
   await PaymentHistory.create({ userId, paymentId: payment._id, event: "payment.success", status: "success", transactionId: payload.paymentId, payload });
   await SubscriptionHistory.create({ userId, subscriptionId: subscription._id, event: "subscription.activated", toStatus: "active", planKey: "momentum_brain", payload });
+  await upsertEntitlement({ subjectType: "user", subject: userId, plan: "personal_pro", source: "legacy_subscription", features: { premium: true }, limits: { aiDailyRequests: null } });
   return getSubscriptionOverview(userId);
 }
 

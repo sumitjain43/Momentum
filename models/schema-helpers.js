@@ -9,6 +9,8 @@ export const softDeleteFields = {
 
 export const ownedFields = {
   user: { type: ObjectId, ref: "User", required: true, index: true },
+  // Optional during the compatibility window; migration will backfill this from the user's default workspace.
+  workspace: { type: ObjectId, ref: "Workspace", default: null, index: true },
   ...softDeleteFields
 };
 
@@ -28,4 +30,3 @@ export const priorityValues = ["low", "medium", "high", "urgent"];
 export const taskStatusValues = ["todo", "in_progress", "blocked", "completed", "archived"];
 export const goalStatusValues = ["not_started", "active", "paused", "completed", "archived"];
 export const habitStatusValues = ["active", "paused", "archived"];
-

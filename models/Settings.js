@@ -11,7 +11,13 @@ const SettingsSchema = new mongoose.Schema(
     notifications: {
       email: { type: Boolean, default: true },
       push: { type: Boolean, default: false },
-      sms: { type: Boolean, default: false }
+      sms: { type: Boolean, default: false },
+      whatsapp: { type: Boolean, default: false },
+      quietHours: {
+        enabled: { type: Boolean, default: false },
+        start: { type: String, trim: true, default: "22:00" },
+        end: { type: String, trim: true, default: "07:00" }
+      }
     },
     privacy: {
       profileVisibility: { type: String, enum: ["private", "public"], default: "private" },

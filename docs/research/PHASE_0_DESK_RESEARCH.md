@@ -114,3 +114,19 @@ Choose a wedge only after this comparison. If neither has a repeatable problem a
 - E00.7 is **NOT COMPLETE**: no primary interviews, observed workflows, repeat-pain evidence, or company pilot intent were collected. This assistant cannot contact participants or represent public-source research as interviews.
 - E00.8 remains **PENDING**: no first wedge or bounded Phase 1 scope selected. The public evidence does not justify choosing one on the founder's behalf.
 - **G0 remains NOT PASSED.** No market-validation-dependent claim or real company onboarding is authorized by this desk scan.
+
+## Effort tracking research — 2027-01-01
+
+The requested task-effort feature should distinguish a plan from an observation:
+
+- Todoist treats duration as an estimate used for daily commitments and time-blocking, and recommends breaking work into smaller chunks rather than allowing an unbounded duration. [Todoist task duration](https://www.todoist.com/help/todoist/features/set-a-task-duration-L1kYkZv8d) and [Todoist time blocking](https://www.todoist.com/help/todoist/get-started/time-blocking-in-todoist-d6Pf1uTpc).
+- Sunsama's daily planning flow asks users to give tasks an estimated planned time and arrange them in work sequence. [Sunsama daily planning](https://help.sunsama.com/docs/getting-started/basics/daily-planning-the-basics/).
+- Toggl separates tracked time from reports and scopes reports to a workspace, with a default “This Week” reporting view. [Toggl tracked time and reports](https://support.toggl.com/en-us/article/where-is-my-tracked-time-1a5fjap/).
+
+Momentum design decision for the first slice:
+
+1. Ask for planned effort when creating a task: 1–10 hours, stored internally as minutes.
+2. Keep the task description as the place for context, checklist, links and expected outcome.
+3. Let the user optionally enter actual effort when completing the task; never pretend the estimate is measured time.
+4. Show weekly planned hours, logged actual hours, unlogged estimate, completed-task count and the task descriptions behind the totals.
+5. Future improvement: add start/stop time entries and break long work into smaller linked tasks; do not add employee surveillance or background tracking.

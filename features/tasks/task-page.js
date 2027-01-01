@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarCheck, CheckCircle2, CheckSquare, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { CalendarCheck, CheckCircle2, CheckSquare, Clock3, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { ActivityHistory } from "@/components/activity/activity-widgets";
 
 const emptyForm = {
-  task: { title: "", priority: "medium", deadline: "" },
+  task: { title: "", description: "", priority: "medium", deadline: "", plannedHours: "1", project: "", goal: "" },
   habit: { title: "", type: "daily", target: 1 },
   goal: { title: "", priority: "medium", deadline: "", progress: 0 },
+  project: { name: "", description: "", status: "planned" },
 };
 
 function getItems(response) {
@@ -37,6 +38,14 @@ export function TaskPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
+  const [weeklySummary, setWeeklySummary] = useState(null);
+  const [actualHours, setActualHours] = useState({});
+  const [timeMinutes, setTimeMinutes] = useState({});
+  const [projects, setProjects] = useState([]);
+  const [goals, setGoals] = useState([]);
+  const [capacityProfile, setCapacityProfile] = useState(null);
+  const [capacityHours, setCapacityHours] = useState("40");
+  const [bufferPercent, setBufferPercent] = useState("20");
 
   const { activeTasks, completedTasks } = useMemo(() => {
     const active = tasks.filter((task) => task.status !== "completed");
@@ -56,8 +65,23 @@ export function TaskPage() {
     setError("");
     setLoading(true);
     try {
-      const response = await apiClient.get("/tasks", { params: { limit: 50 } });
+      const [response, workResponse, projectResponse, goalResponse, capacityResponse] = await Promise.all([
+        apiClient.get("/tasks", { params: { limit: 50 } }),
+        apiClient.get("/analytics/work-hours"),
+        apiClient.get("/projects", { params: { limit: 100 } }),
+        apiClient.get("/goals", { params: { limit: 100, pending: "true" } }),
+        apiClient.get("/capacity")
+      ]);
       setTasks(getItems(response));
+      setWeeklySummary(workResponse.data?.data?.summary || null);
+      setProjects(getItems(projectResponse));
+      setGoals(getItems(goalResponse));
+      const profile = capacityResponse.data?.data?.profile || null;
+      setCapacityProfile(profile);
+      if (profile) {
+        setCapacityHours(String(Math.round((profile.weeklyCapacityMinutes || 0) / 60)));
+        setBufferPercent(String(profile.bufferPercent ?? 20));
+      }
     } catch (loadError) {
       setError(`Tasks could not be loaded: ${messageFor(loadError, "Request failed.")}`);
     } finally {
@@ -94,12 +118,50 @@ export function TaskPage() {
 
   async function createTask(event) {
     event.preventDefault();
-    const { title, priority, deadline } = forms.task;
+    const { title, description, priority, deadline, plannedHours, project, goal } = forms.task;
     await createItem("task", "/tasks", {
       title,
+      description,
       priority,
       deadline: deadline || null,
+      estimatedDuration: Number(plannedHours) * 60,
+      project: project || null,
+      goal: goal || null,
     });
+  }
+
+  async function createProject(event) {
+    event.preventDefault();
+    await createItem("project", "/projects", forms.project);
+  }
+
+  async function saveCapacity(event) {
+    event.preventDefault();
+    setSaving("capacity");
+    try {
+      const response = await apiClient.patch("/capacity", { weeklyCapacityMinutes: Number(capacityHours) * 60, bufferPercent: Number(bufferPercent) });
+      setCapacityProfile(response.data?.data?.profile || null);
+      setError("");
+    } catch (saveError) {
+      setError(`Capacity could not be saved: ${messageFor(saveError, "Request failed.")}`);
+    } finally {
+      setSaving("");
+    }
+  }
+
+  async function logTime(taskId) {
+    const minutes = Number(timeMinutes[taskId] || 0);
+    if (!minutes) return;
+    setSaving(`time:${taskId}`);
+    try {
+      await apiClient.post(`/tasks/${taskId}/time-entries`, { minutes, note: "Manual task time log" });
+      setTimeMinutes((current) => ({ ...current, [taskId]: "" }));
+      await loadDashboard();
+    } catch (logError) {
+      setError(`Time could not be logged: ${messageFor(logError, "Request failed.")}`);
+    } finally {
+      setSaving("");
+    }
   }
 
 
@@ -129,7 +191,7 @@ export function TaskPage() {
         <div>
           <p className="text-sm text-muted-foreground">Your personal workspace</p>
           <h1 className="text-3xl font-semibold">Your tasks</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Keep the next useful step clear, and make progress at your own pace.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Add the task context and planned effort, then compare planned versus actual work each week.</p>
         </div>
         <Button variant="outline" onClick={loadDashboard} disabled={loading}>
           <RefreshCw className="h-4 w-4" /> Refresh
@@ -167,6 +229,27 @@ export function TaskPage() {
         ))}
       </div>
 
+      <Card>
+        <CardHeader><CardTitle>This week&apos;s work</CardTitle></CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-3">
+          <div><p className="text-xs text-muted-foreground">Planned</p><p className="text-2xl font-semibold">{weeklySummary ? `${(weeklySummary.plannedMinutes / 60).toFixed(1)}h` : "..."}</p></div>
+          <div><p className="text-xs text-muted-foreground">Logged actual</p><p className="text-2xl font-semibold">{weeklySummary ? `${(weeklySummary.loggedMinutes / 60).toFixed(1)}h` : "..."}</p></div>
+          <div><p className="text-xs text-muted-foreground">Completed tasks</p><p className="text-2xl font-semibold">{weeklySummary ? weeklySummary.completedTasks : "..."}</p></div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Weekly capacity and buffer</CardTitle></CardHeader>
+        <CardContent>
+          <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={saveCapacity}>
+            <label className="grid gap-1 text-sm"><span className="text-xs text-muted-foreground">Available hours/week</span><Input type="number" min="0" max="168" value={capacityHours} onChange={(event) => setCapacityHours(event.target.value)} aria-label="Weekly capacity hours" /></label>
+            <label className="grid gap-1 text-sm"><span className="text-xs text-muted-foreground">Planning buffer %</span><Input type="number" min="0" max="90" value={bufferPercent} onChange={(event) => setBufferPercent(event.target.value)} aria-label="Planning buffer percentage" /></label>
+            <Button type="submit" variant="outline" disabled={saving === "capacity"}>Save capacity</Button>
+          </form>
+          {capacityProfile ? <p className="mt-2 text-xs text-muted-foreground">Planner usable capacity: {Math.round((capacityProfile.weeklyCapacityMinutes * (1 - capacityProfile.bufferPercent / 100)) / 60)} hours after buffer.</p> : null}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card id="tasks" className="overflow-hidden">
           <CardHeader>
@@ -195,6 +278,13 @@ export function TaskPage() {
                 aria-label="New task title"
                 required
               />
+              <Textarea
+                value={forms.task.description}
+                onChange={(event) => updateForm("task", "description", event.target.value)}
+                placeholder="What needs to be done? Add context, checklist, links, or expected outcome."
+                aria-label="Task description"
+                maxLength={2000}
+              />
               <div className="grid gap-3 sm:grid-cols-2">
                 <select
                   className="h-10 rounded-md border bg-background px-3 text-sm"
@@ -217,6 +307,23 @@ export function TaskPage() {
                     updateForm("task", "deadline", event.target.value)
                   }
                 />
+                <select
+                  className="h-10 rounded-md border bg-background px-3 text-sm"
+                  aria-label="Planned task hours"
+                  value={forms.task.plannedHours}
+                  onChange={(event) => updateForm("task", "plannedHours", event.target.value)}
+                  required
+                >
+                  {Array.from({ length: 10 }, (_, index) => index + 1).map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? "hour" : "hours"}</option>)}
+                </select>
+                <select className="h-10 rounded-md border bg-background px-3 text-sm" aria-label="Task project" value={forms.task.project} onChange={(event) => updateForm("task", "project", event.target.value)}>
+                  <option value="">No project</option>
+                  {projects.map((project) => <option key={project._id} value={project._id}>{project.name}</option>)}
+                </select>
+                <select className="h-10 rounded-md border bg-background px-3 text-sm" aria-label="Task goal" value={forms.task.goal} onChange={(event) => updateForm("task", "goal", event.target.value)}>
+                  <option value="">No goal</option>
+                  {goals.map((goal) => <option key={goal._id} value={goal._id}>{goal.title}</option>)}
+                </select>
               </div>
               <Button type="submit" disabled={saving === "task"}>
                 <Plus className="h-4 w-4" /> Add task
@@ -229,9 +336,10 @@ export function TaskPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-medium">{task.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDate(task.deadline)} · {task.priority}
-                        </p>
+                          <p className="text-xs text-muted-foreground">
+                          {formatDate(task.deadline)} · {task.priority} · {((task.estimatedDuration || 0) / 60).toFixed(1)}h planned
+                          </p>
+                        {task.description ? <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{task.description}</p> : null}
                       </div>
                       <Badge
                         tone={task.status === "completed" ? "success" : "muted"}
@@ -240,6 +348,20 @@ export function TaskPage() {
                       </Badge>
                     </div>
                     <div className="flex gap-2 sm:justify-end">
+                      <select className="h-9 rounded-md border bg-background px-2 text-xs" aria-label={`Minutes to log for ${task.title}`} value={timeMinutes[task._id] || ""} onChange={(event) => setTimeMinutes((current) => ({ ...current, [task._id]: event.target.value }))}>
+                        <option value="">Log time</option>
+                        {[15, 30, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes}m</option>)}
+                      </select>
+                      <Button size="sm" variant="outline" onClick={() => logTime(task._id)} disabled={!timeMinutes[task._id] || saving === `time:${task._id}`} aria-label={`Log time for ${task.title}`}><Clock3 className="h-4 w-4" /></Button>
+                      <select
+                        className="h-9 rounded-md border bg-background px-2 text-xs"
+                        aria-label={`Actual hours for ${task.title}`}
+                        value={actualHours[task._id] || ""}
+                        onChange={(event) => setActualHours((current) => ({ ...current, [task._id]: event.target.value }))}
+                      >
+                        <option value="">Actual hours</option>
+                        {Array.from({ length: 10 }, (_, index) => index + 1).map((hours) => <option key={hours} value={hours}>{hours}h</option>)}
+                      </select>
                       <Button
                         size="sm"
                         variant="secondary"
@@ -251,6 +373,7 @@ export function TaskPage() {
                                 : "completed",
                             completionPercentage:
                               task.status === "completed" ? 0 : 100,
+                            actualDuration: task.status === "completed" ? null : (actualHours[task._id] ? Number(actualHours[task._id]) * 60 : null)
                           })
                         }
                       >
@@ -290,6 +413,18 @@ export function TaskPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader><CardTitle>Personal projects</CardTitle></CardHeader>
+        <CardContent>
+          <form className="grid gap-3 sm:grid-cols-[1fr_2fr_auto]" onSubmit={createProject}>
+            <Input value={forms.project.name} onChange={(event) => updateForm("project", "name", event.target.value)} placeholder="New project" aria-label="New project name" required />
+            <Input value={forms.project.description} onChange={(event) => updateForm("project", "description", event.target.value)} placeholder="Outcome or context" aria-label="Project description" />
+            <Button type="submit" disabled={saving === "project"}><Plus className="h-4 w-4" /> Add project</Button>
+          </form>
+          {projects.length ? <div className="mt-3 flex flex-wrap gap-2">{projects.map((project) => <Badge key={project._id} tone="muted">{project.name}</Badge>)}</div> : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }

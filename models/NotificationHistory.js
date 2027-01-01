@@ -8,6 +8,7 @@ const NotificationHistorySchema = new mongoose.Schema(
     recipient: String,
     status: { type: String, enum: ["queued", "delivered", "opened", "failed"], default: "queued", index: true },
     providerMessageId: String,
+    dedupeKey: { type: String, trim: true, index: true },
     error: String,
     sentAt: Date,
     openedAt: Date

@@ -8,7 +8,7 @@ const ActivityLogSchema = new mongoose.Schema(
     action: { type: String, required: true, trim: true, index: true },
     entityType: {
       type: String,
-      enum: ["task", "subtask", "habit", "habit_log", "goal", "milestone", "category", "profile", "settings", "achievement", "event"],
+      enum: ["task", "subtask", "habit", "habit_log", "goal", "milestone", "category", "profile", "settings", "achievement", "badge", "project", "event"],
       required: true,
       index: true
     },

@@ -7,6 +7,10 @@ import { HabitLog } from "@/models/HabitLog";
 import { Task } from "@/models/Task";
 import { browserNotificationService, emailService, pushNotificationService, smsService, whatsAppService } from "@/services/notifications";
 import { listMemories } from "@/services/ai/memory.service";
+import { NotificationHistory } from "@/models/NotificationHistory";
+import { User } from "@/models/User";
+import { Settings } from "@/models/Settings";
+import { channelEnabled, hasRecipient, notificationDedupeKey, withinQuietHours } from "@/lib/notification-policy.mjs";
 
 const channelMap = {
   email: emailService,
@@ -72,22 +76,40 @@ export async function buildSmartReminder(user, type = "daily") {
 }
 
 export async function sendSmartReminder(user, recipients = {}, channels = ["browser"], type = "daily") {
+  await connectDb();
+  const [account, settings] = await Promise.all([User.findById(user).select("email phone notificationPreference").lean(), Settings.findOne({ user, isDeleted: false }).lean()]);
   const reminder = await buildSmartReminder(user, type);
   const results = [];
   for (const channel of channels) {
     const service = channelMap[channel];
     if (!service) continue;
-    if (channel === "email") {
-      results.push(await service.send({ to: recipients.email, subject: reminder.title, text: reminder.message, html: renderReminderEmail(reminder), metadata: { type } }));
-    } else if (channel === "sms") {
-      results.push(await service.send({ to: recipients.sms, message: reminder.message.slice(0, 240), metadata: { type } }));
-    } else if (channel === "whatsapp") {
-      results.push(await service.send({ to: recipients.whatsapp, message: reminder.message, metadata: { type } }));
-    } else if (channel === "push") {
-      results.push(await service.send({ user, token: recipients.pushToken, title: reminder.title, body: reminder.message, data: { type } }));
-    } else {
-      results.push(await service.send({ subscription: recipients.browserSubscription, title: reminder.title, body: reminder.message, data: { type } }));
+    const dedupeKey = notificationDedupeKey({ user, type, channel });
+    if (channel !== "browser" && withinQuietHours(new Date(), settings?.timezone || account?.timezone || "UTC", settings?.notifications?.quietHours)) {
+      results.push({ skipped: true, channel, reason: "Quiet hours are active." });
+      continue;
     }
+    if (!channelEnabled(channel, account, settings || {}) || !hasRecipient(channel, recipients, account || {})) {
+      results.push({ skipped: true, channel, reason: "Notification preference or recipient is unavailable." });
+      continue;
+    }
+    if (await NotificationHistory.exists({ userId: user, dedupeKey, status: { $in: ["queued", "delivered", "opened"] } })) {
+      results.push({ skipped: true, channel, reason: "Duplicate reminder suppressed." });
+      continue;
+    }
+    const history = await NotificationHistory.create({ userId: user, channel: channel === "browser" ? "push" : channel, dedupeKey, subject: reminder.title, recipient: recipients[channel] || account?.email || account?.phone, status: "queued" });
+    let result;
+    if (channel === "email") {
+      result = await service.send({ to: recipients.email || account.email, subject: reminder.title, text: reminder.message, html: renderReminderEmail(reminder), metadata: { type } });
+    } else if (channel === "sms") {
+      result = await service.send({ to: recipients.sms || account.phone, message: reminder.message.slice(0, 240), metadata: { type } });
+    } else if (channel === "whatsapp") {
+      result = await service.send({ to: recipients.whatsapp || account.phone, message: reminder.message, metadata: { type } });
+    } else if (channel === "push") {
+      result = await service.send({ user, token: recipients.pushToken, title: reminder.title, body: reminder.message, data: { type } });
+    } else {
+      result = await service.send({ subscription: recipients.browserSubscription, title: reminder.title, body: reminder.message, data: { type } });
+    }
+    history.status = result?.queued === false ? "failed" : "delivered"; history.providerMessageId = result?.messageId || ""; history.error = result?.reason || ""; history.sentAt = new Date(); await history.save(); results.push(result);
   }
   return { reminder, results };
 }

@@ -46,6 +46,7 @@ const AIMemorySchema = new mongoose.Schema(
     relatedTask: { type: ObjectId, ref: "Task", default: null, index: true },
     relatedHabit: { type: ObjectId, ref: "Habit", default: null, index: true },
     futureReminder: { type: Date, default: null, index: true },
+    expiresAt: { type: Date, default: null, index: true },
     aiConfidence: { type: Number, min: 0, max: 1, default: 0.7 },
     pinned: { type: Boolean, default: false, index: true },
     source: { type: SourceSchema, default: () => ({}) },

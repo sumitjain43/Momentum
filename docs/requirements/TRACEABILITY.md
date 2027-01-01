@@ -1,6 +1,6 @@
 # PRD Requirement Traceability — Initial Audit
 
-**Date:** 2026-12-28
+**Date:** 2027-01-01
 **Source:** [Momentum PRD](../../Momentum_PRD_v1.0.md) and [execution plan](../../execution.md)
 **Audit evidence:** [Phase 0 repository audit](../audits/PHASE_0_AUDIT.md)
 
@@ -17,114 +17,114 @@ All rows are initial E00 findings, not security certification. Existing feature 
 | PRD ID | Status | Initial evidence and next verification |
 | --- | --- | --- |
 | CORE-01 | PARTIAL | Credentials/optional Google and JWT sessions in [auth.js](../../auth.js); account bootstrap in [user-service.js](../../services/user-service.js) and [api middleware](../../lib/middleware/api.js). Verify all auth lifecycle and existing-account criteria. |
-| CORE-02 | PARTIAL | Personal default workspace in [workspace service](../../services/workspace.service.js); organization/workspace/membership models exist. No invite flow, org onboarding, switcher or domain-record migration located. |
-| CORE-03 | PARTIAL | Authenticated user-owned queries in [productivity service](../../services/productivity-service.js); platform admin guard exists. [Workspace capability policy](../../lib/workspace-access-policy.mjs) and [membership resolver](../../services/workspace-access.service.js) deny unknown/inactive membership, unsupported workspace kinds and unsupported capabilities; four policy tests pass. No API consumes the helper yet, and resource/team ACLs and service-principal authorization remain open. |
-| CORE-04 | PARTIAL | Selected AI export/clear in [AI privacy service](../../services/ai/privacy.service.js); general export queues a request in [export route](../../app/api/export/route.js). No consent registry or complete verified export/delete lifecycle found. |
-| CORE-05 | PARTIAL | User-owned [Goal model](../../models/Goal.js) and generic productivity routes/service. PRD outcome criteria, owners, milestones/evidence and history need verification/implementation. |
-| CORE-06 | PARTIAL | User-owned [Task model](../../models/Task.js) and CRUD/status actions in [productivity service](../../services/productivity-service.js). Full project/dependency/recurrence/evidence criteria are not established. |
-| CORE-07 | MISSING | No universal inbox/capture model or route found in initial route/model inventory. Recheck UI-only capture before implementing. |
-| CORE-08 | PARTIAL | User-owned [CalendarEvent model](../../models/CalendarEvent.js), calendar API, and local planner. Locked/flexible commitments, versioned plans, full timezone/DST and capacity contract are not verified. |
-| CORE-09 | PARTIAL | Notification history/preferences and reminder routes exist. Quiet-hours, delivery authorization, dedupe, revocation and delivery guarantees remain unverified. |
+| CORE-02 | PARTIAL | Personal default workspace in [workspace service](../../services/workspace.service.js); organization/workspace/membership models exist. [Workspace invitation persistence](../../models/WorkspaceInvitation.js), invite APIs, acceptance/revocation, user workspace listing, membership-checked workspace switching and organization workspace creation now exist. Transactional rollback, switcher cache reset, invite email delivery, expiry cleanup and domain-record migration remain open. |
+| CORE-03 | PARTIAL | Authenticated user-owned queries in [productivity service](../../services/productivity-service.js); platform admin guard exists. [Workspace capability policy](../../lib/workspace-access-policy.mjs) and [membership resolver](../../services/workspace-access.service.js) deny unknown/inactive membership, unsupported workspace kinds and unsupported capabilities; policy and static route-guard contract tests pass. No API consumes the helper yet, and resource/team ACLs and service-principal authorization remain open. |
+| CORE-04 | PARTIAL | Privacy requests now support scoped archive generation, one-time expiring download tokens, admin-triggered soft-delete processing, audit completion and versioned consent. Full derived-index deletion verification and production storage/retention review remain open. |
+| CORE-05 | PARTIAL | User-owned [Goal model](../../models/Goal.js), milestone links and task-driven progress synchronization now exist through the productivity service. PRD outcome criteria, visibility, evidence history and DB acceptance remain open. |
+| CORE-06 | PARTIAL | User-owned [Task model](../../models/Task.js) now supports personal project/goal/milestone/parent links, 1–10 hour planned effort, evidence URLs, optional completion actuals, separate [time-entry history](../../models/TaskTimeEntry.js), idempotent recurring instances and a user-scoped acyclic blocking dependency API. C1 authenticated disposable-Mongo CRUD/time/ownership acceptance passed; complete project board views and broader PRD history criteria remain open. |
+| CORE-07 | PARTIAL | Universal inbox capture now supports source metadata, deterministic dedupe, triage and idempotent conversion into user-owned tasks, goals or habits through [inbox service](../../services/inbox.service.js). Connector ingestion, note conversion, UI acceptance and full DB integration evidence remain open. |
+| CORE-08 | PARTIAL | User-owned [CalendarEvent model](../../models/CalendarEvent.js), local planner, persistent [CalendarPlanProposal model](../../models/CalendarPlanProposal.js), and C2 Action Center `calendar_event_create` approval path now enforce owner scope, allowlisted fields, expiry, immutable approval, atomic proposal claiming, post-write verification and compensation. Locked/flexible commitments, versioned plans, full timezone/DST and broader planner constraints remain open; disposable-Mongo claim concurrency passed. |
+| CORE-09 | PARTIAL | Reminder delivery now checks user/settings channel preferences and recipient presence, applies timezone-aware quiet hours, suppresses same-day duplicates and records queued/delivered/failed history. Provider delivery guarantees, revocation and end-to-end tests remain open. |
 | CORE-10 | PARTIAL | User-scoped search in [productivity service](../../services/productivity-service.js) and search APIs. Workspace ACL, index revocation/cleanup, snippets, freshness and activity criteria need tests. |
-| CORE-11 | PARTIAL | Individual Razorpay billing, subscriptions, invoices, and per-user AI limits in [subscription service](../../services/payments/subscription.service.js). No organization payer/seat entitlements; current-user billing must be preserved. |
-| CORE-12 | PARTIAL | User language/timezone/theme fields and settings UI exist. Full preferences, keyboard/screen-reader/mobile/reduced-motion acceptance has no test evidence. |
+| CORE-11 | PARTIAL | Razorpay billing now persists provider event IDs, rejects stale subscription callbacks, reconciles user entitlements, claims payment verification, supports checkout/invoice idempotency, records failed/refunded payment state, and exposes an owner-scoped manual-review support case API in [payment lifecycle](../../lib/payment-lifecycle.mjs), [subscription](../../services/payments/subscription.service.js), [webhook](../../services/payments/webhook.service.js), and [billing support](../../services/billing-support.service.js). Business payer/seat reconciliation, real renewal/failure/refund provider fixtures and production evidence remain open. |
+| CORE-12 | PARTIAL | User language/timezone/theme fields and settings UI exist. Task creation now includes accessible description and planned-effort controls. Full preferences, keyboard/screen-reader/mobile/reduced-motion acceptance has no test evidence. |
 
 ## Momentum Personal
 
 | PRD ID | Status | Initial evidence and next verification |
 | --- | --- | --- |
-| PER-01 | PARTIAL | Dashboard and Today-like views exist; PRD's three explainable priorities, unscheduled work, goal context and manual fallback need acceptance review. |
-| PER-02 | PARTIAL | Deterministic task scheduler exists in [agent planner service](../../services/ai/agent-planner.service.js). It is not the full capacity/dependency/buffer planner. |
-| PER-03 | MISSING | No Recovery Mode workflow located in initial route/service/UI inventory. |
+| PER-01 | PARTIAL | Dashboard and Today-like views exist; task screens now show planned/actual weekly work totals and task context. PRD's three explainable priorities, unscheduled work, goal context and manual fallback need acceptance review. |
+| PER-02 | PARTIAL | Deterministic task scheduler in [agent planner service](../../services/ai/agent-planner.service.js) respects blocking dependency order, existing calendar conflicts and declared time windows. User-declared weekly capacity, buffer percentage and overflow plan now exist in [capacity service](../../services/capacity.service.js); capacity plan authenticated disposable-Mongo acceptance passed. Split/lock/edit planning remains open. |
+| PER-03 | PARTIAL | Recovery proposal model/service/API detects overdue work, respects fixed-task markers, fits actions to declared capacity, supports approval, stale detection and a time-bounded undo route with newer-edit protection. Authenticated disposable-Mongo approve→undo and stale-edit HTTP 409 acceptance passed; split/renegotiate UX and calendar constraints remain open. |
 | PER-04 | PARTIAL | Habits and habit logs exist; focus timer persistence and the full focus/habit criteria remain unverified. |
-| PER-05 | PARTIAL | Reflection, score, report and analytics routes/services exist; manual review formulas, evidence, denominator and correction criteria need verification. |
+| PER-05 | PARTIAL | Reflection, score, report and analytics routes/services exist; weekly work-hours summary now combines completed-task planned minutes, explicit time-entry history, unfinished logged work and unlogged estimate. Authenticated disposable-Mongo weekly summary acceptance passed; manual review formulas, evidence, denominator and correction UX remain open. |
 | PER-06 | PARTIAL | Private habit/reminder primitives exist; no consented accountability partner/group sharing and revocation flow located. |
-| PER-07 | MISSING | No career roadmap/skill evidence workflow located in initial targeted inventory. |
-| PER-08 | MISSING | No sourced job/opportunity tracker located. |
-| PER-09 | MISSING | No resume/portfolio assistant grounded in user-provided evidence located. |
-| PER-10 | MISSING | No interview-practice workflow located. |
-| PER-11 | MISSING | No learning-path, quiz, revision or spaced-repetition workflow located in the targeted route/service inventory. |
-| PER-12 | PARTIAL | Generic [AI coach](../../services/ai/coach.service.js) and chat exist. Grounded document retrieval, citations, ACL filtering and derived-index deletion were not found. |
-| PER-13 | PARTIAL | AI memory/timeline models and services exist. User-editable Second Brain relations, source provenance and retrieval/deletion guarantees remain unverified. |
-| PER-14 | MISSING | No freelancer/client workspace pack located. |
+| PER-07 | PARTIAL | Career roadmap starter model/service/API now supports target role, timeline, experience level, source facts, skills with evidence/status and milestones. Resume parsing, resource recommendations and full acceptance/UI evidence remain open. |
+| PER-08 | PARTIAL | Opportunity tracker now supports jobs, internships, hackathons, GSoC, scholarships and open-source items with source URL, stage, deadline, follow-up, notes and offer metadata. Authorized source discovery, reminders, comparison UX and acceptance evidence remain open. |
+| PER-09 | PARTIAL | Grounded resume/portfolio draft model and APIs now require user-provided facts and attach evidence to editable bullets/portfolio items. AI drafting, document upload/parsing, export and full review evidence remain open. |
+| PER-10 | PARTIAL | Interview session starter now supports role/seniority/mode, question sets, answers, rubric scores, feedback and revision-task fields with user-scoped CRUD APIs. Question generation, voice capture, scoring engine and full acceptance evidence remain open. |
+| PER-11 | PARTIAL | Learning path starter now supports objectives, timeline, prerequisite/resource topics, study status/due dates, flashcards and next-review fields with user-scoped CRUD APIs. Spaced-repetition scheduler, quiz engine, resource validation and full acceptance evidence remain open. |
+| PER-12 | PARTIAL | Generic [AI coach](../../services/ai/coach.service.js) and chat now use a data-only grounded prompt contract when a workspace is supplied, with authorized citations and explicit manual fallback. Full tutoring UX, retrieval quality and derived-index deletion remain open. |
+| PER-13 | PARTIAL | AI memory/timeline models and services now support user editing/deletion, source metadata, privacy export/clear, and optional `expiresAt` filtering. Separate Second Brain relations, retention job evidence and derived-index deletion remain unverified. |
+| PER-14 | PARTIAL | Freelancer/client engagement starter now supports client/project records, scope, private notes, status, dates and deliverables with user-scoped CRUD/archive APIs. Client portal sharing, sensitive-data controls, invoicing and full acceptance evidence remain open. |
 | PER-15 | PARTIAL | Tasks/habits/routines are present; the proposed broader organizer packs and sensitive-data controls are not established. |
 
 ## Momentum Business
 
 | PRD ID | Status | Initial evidence and next verification |
 | --- | --- | --- |
-| BIZ-01 | PARTIAL | Organization model and platform `/admin` exist, but no customer org creation/invite/admin lifecycle or org authorization route was located. |
-| BIZ-02 | MISSING | No organization-scoped objectives/OKR model or workflow located. Personal goals do not satisfy this requirement. |
-| BIZ-03 | MISSING | No organization-scoped project/work views or membership ACL located. |
-| BIZ-04 | MISSING | No team assignment acceptance, availability negotiation or capacity workflow located. |
-| BIZ-05 | MISSING | No versioned weekly team plan/review workflow located. |
-| BIZ-06 | PARTIAL | Task status supports `blocked`; a blocker owner/severity/age/resolution lifecycle and team reporting were not located. |
-| BIZ-07 | PARTIAL | Personal/org workspace primitives are present, but no private My Day bridge, free/busy sharing or offboarding/cache purge flow located. |
-| BIZ-08 | MISSING | No organization-scoped collaboration/review workflow located. |
-| BIZ-09 | PARTIAL | Personal analytics/reporting exist; no authorized team/portfolio Pulse with source/denominator/staleness controls was located. |
-| BIZ-10 | MISSING | No source-linked Commitment Radar located. |
-| BIZ-11 | MISSING | No versioned Decision Journal located. |
-| BIZ-12 | MISSING | No nonmutating team scenario simulator located. |
-| BIZ-13 | MISSING | No engineering tracker/GitHub integration workflow located. |
-| BIZ-14 | MISSING | No client delivery portal located. |
-| BIZ-15 | MISSING | No organization L&D workflow located. |
-| BIZ-16 | MISSING | No department workflow packs located. |
-| BIZ-17 | PARTIAL | Personal subscription/admin operations exist; organization seats, billing owners, pooled budgets and org controls do not. |
+| BIZ-01 | PARTIAL | Organization/workspace membership and invitation primitives now exist, and Business services resolve active workspace membership with explicit capabilities. Customer onboarding/offboarding/admin lifecycle, cross-tenant DB evidence and full authorization coverage remain open. |
+| BIZ-02 | PARTIAL | Organization-scoped objective/OKR model and workspace-authorized list/create/update APIs now use view/manage-execution capabilities and safe internal ownership fields. Team assignment, review history, cross-tenant tests and full UI evidence remain open. |
+| BIZ-03 | PARTIAL | Organization-scoped project APIs now enforce view/manage-execution capabilities, active member validation, member-scoped reads and protected workspace/owner fields. Full task linkage, views and cross-tenant integration evidence remain open. |
+| BIZ-04 | PARTIAL | Team assignment APIs now validate active workspace membership, scope member reads to the assignee, and support assignee response/status/decline reason/due time/estimated capacity. Availability negotiation and capacity conflict detection remain open. |
+| BIZ-05 | PARTIAL | Versioned weekly team plan APIs now support workspace-scoped drafts, assignment IDs, active-membership validation and review metadata. Plan conflict checks, review UI and evidence remain open. |
+| BIZ-06 | PARTIAL | Dedicated blocker APIs now use workspace view/manage-execution authorization and support owner, severity, age, status, resolution and resolved timestamp. Assignment linkage, notifications, reporting and acceptance tests remain open. |
+| BIZ-07 | PARTIAL | A private assignee-only My Day bridge now exposes active Business assignments without copying records or revealing other assignees. Opt-in declared/free-busy availability now returns only time blocks, while member revocation removes project membership and purges availability; Personal-data projection, connector-backed free/busy and full offboarding evidence remain open. |
+| BIZ-08 | PARTIAL | Workspace review APIs now separate view from write-review capability, validate the subject belongs to the workspace, hide private reviews from other users, and support subject-linked notes, approve/request-change/block decisions and visibility. Weekly-plan approval updates the reviewed snapshot. Notifications, audit completeness and UI evidence remain open. |
+| BIZ-09 | PARTIAL | An authorized aggregate-only Business Pulse now reports project/objective/assignment/blocker counts with generated-at/privacy metadata and no private titles/descriptions. Denominators, staleness/source controls, trend formulas and acceptance tests remain open. |
+| BIZ-10 | PARTIAL | Source-linked Commitment Radar now has deduplicated draft records, confidence, source metadata, approval state and ambiguous owner/deadline handling in [commitment radar service](../../services/commitment-radar.service.js). Imported connector ingestion, external-action policy integration and acceptance evidence remain open. |
+| BIZ-11 | PARTIAL | Versioned Decision Journal now preserves immutable superseded revisions and requires an explicit human decision plus rationale before finalization in [decision journal service](../../services/decision-journal.service.js). AI drafting, review UI and cross-tenant integration evidence remain open. |
+| BIZ-12 | PARTIAL | Nonmutating baseline/alternative scenario simulator now validates dependency cycles, capacity assumptions and infeasibility flags in [scenario simulator](../../lib/scenario-simulator.mjs). Persisted proposal approval flow, real task/dependency loading and UI evidence remain open. |
+| BIZ-13 | PARTIAL | Read-oriented connector/external-reference foundations now support capability-gated GitHub/Linear-style registration, narrow scopes, signed OAuth state/sandbox authorization, upstream IDs, cursor-based sync batches, revoke→stale propagation, conflict detection and no-overwrite sync behavior in [connector service](../../services/connector.service.js). Real provider token exchange/sync mapping, repository review summaries and write-action separation remain open. |
+| BIZ-14 | PARTIAL | Client portal share APIs now issue hashed expiring guest tokens, validate approved workspace deliverables, expose only approved project summaries/deliverables, and support update/revoke. Client approval/revision UI, direct-link integration tests and complete guest isolation evidence remain open. |
+| BIZ-15 | PARTIAL | Organization L&D assignment APIs now use execution capability for assignment creation, role-scope listing to managers/learners, and preserve learner evidence privacy/aggregate-safe visibility fields. Course tracks, aggregate reporting and privacy integration tests remain open. |
+| BIZ-16 | PARTIAL | Department workflow-pack APIs now require a named buyer, problem, baseline, permission review and scoped template before pilot/release in [workflow pack service](../../services/workflow-pack.service.js). Validated packs, pilot evidence and release governance remain open. |
+| BIZ-17 | PARTIAL | Owner-only workspace billing APIs now expose active seats/remaining seats and allow bounded `free`, `business_team` and `business_scale` entitlement changes through [billing service](../../services/billing.service.js); seat limits fail closed and pooled AI limits are stored on workspace entitlements. Billing support cases are user-scoped and idempotent. Invoice/export audit, provider-backed org payments, retention/connector controls and delegation remain open. |
 
 ## AI and Intelligence
 
 | PRD ID | Status | Initial evidence and next verification |
 | --- | --- | --- |
-| AI-01 | PARTIAL | Gemini-backed chat/coach and AI APIs exist; provider-agnostic context, evaluations, budget policy and full fallback contract are not established. |
-| AI-02 | MISSING | No typed Goal Architect workflow located. |
-| AI-03 | PARTIAL | Personal plan preview/approval exists in [planner UI](../../components/ai/task-planning-agent.js) and [approval API](../../app/api/ai/agent/approve/route.js). Calendar writes now use deterministic per-user/task/local-day IDs and reconcile duplicate-key retries; focused unit tests cover ID stability and result matching. No DB concurrency test, persisted proposal lifecycle, rejection, expiry, immutable reviewed diff, or full verified execution result. |
+| AI-01 | PARTIAL | Gemini-backed chat/coach now pass actor/workflow/request keys into a guarded gateway with operator kill switch, actor/workspace budget enforcement, provider-failure manual fallback and latency metadata; workspace chat can use ACL-filtered grounded context. Provider abstraction, multi-provider tests and full context/evaluation evidence remain open. |
+| AI-02 | PARTIAL | Typed Goal Architect draft and accept APIs now validate milestone dependencies as a DAG, preserve constraints/questions/resources and create selected goal nodes idempotently in [goal architect service](../../services/goal-architect.service.js). AI generation, transactional failure recovery and full UI/evidence acceptance remain open. |
+| AI-03 | PARTIAL | [Action Center](../../services/action-center.service.js) now persists draft/approve/reject/revoke/execute/list, atomically claims one executor, freezes an approved diff/policy version, enforces expiry/stale target checks, entitlement budget checks and idempotency, audits transitions, verifies task/calendar end state, and records guarded compensation/partial outcomes. The separate planner now persists expiring calendar proposals with atomic claim, replay, verification and compensation; disposable-Mongo concurrency passed. Recovery of crashed `executing` jobs and broader calendar constraints remain open. |
 | AI-04 | PARTIAL | Briefings/reminders exist; proactive source-linked, capped and opt-in Chief-of-Staff behavior is not verified. |
-| AI-05 | PARTIAL | AI memory storage exists; editable/expiring sourced/inferred memory and separate execution graphs were not established. |
-| AI-06 | MISSING | No permission-aware RAG/citation pipeline located. Keyword search is not RAG. |
-| AI-07 | MISSING | No allowlisted market intelligence workflow located. |
-| AI-08 | MISSING | No provenance/review Deliverable Studio located. |
-| AI-09 | MISSING | No scoped specialized-agent orchestration with bounded tools/runtime located. |
+| AI-05 | PARTIAL | AI memory storage now supports editable/soft-deletable, source-linked, optionally expiring records and privacy export/clear; separate Personal/Business execution graphs and inferred-memory review remain open. |
+| AI-06 | PARTIAL | Workspace-authorized document ingestion, chunk indexing, permission/status rechecks, source dates, grounded citations and a prompt-injection-resistant source wrapper now exist in [knowledge service](../../services/knowledge.service.js) and [grounded prompt contract](../../lib/grounded-ai.mjs). Vector embeddings, model answer evaluation, deletion jobs and cross-tenant integration evidence remain open. |
+| AI-07 | PARTIAL | Market-watch APIs now enforce configured public-source allowlists, deduplicate observations and classify fact versus commentary with publication/observation/last-checked metadata in [market intelligence service](../../services/market-intelligence.service.js). Provider-backed discovery, inaccessible-source reporting, cadence execution and full acceptance evidence remain open. |
+| AI-08 | PARTIAL | Deliverable Studio now stores editable typed artifacts, source provenance, task association, revisions, reviewer approval and safe text export in [deliverable service](../../services/deliverable.service.js). Native format exporters, UI review flow and external-send safeguards remain open. |
+| AI-09 | PARTIAL | Bounded agent run registry now enforces role tool allowlists, max steps, runtime/cost budgets and traceable pending steps in [agent policy](../../lib/agent-policy.mjs) and [orchestration service](../../services/agent-orchestration.service.js). Real tool execution, handoffs, timeout enforcement, cost recording and integration evidence remain open. |
 | AI-10 | PARTIAL | An automation API/service exists; recipe approval/versioning/dry-run/limits/revocation acceptance is not established. |
-| AI-11 | PARTIAL | Per-user AI usage events and daily limit exist; workspace budgets, golden evaluations, cost-per-success and kill-switch evidence are absent/unverified. |
+| AI-11 | PARTIAL | Per-user/workspace AI usage has a central idempotent meter and guarded provider calls with kill switch, stable workflow request keys, provider-failure manual fallback, latency metadata and provider usage-token cost recording. Synthetic golden prompt-injection/tool/permission cases and deterministic cost-per-success/p95 summarizers pass; real provider samples, multi-provider comparison and budget-load evidence remain open. |
 | AI-12 | PARTIAL | Voice parsing route/service exists; opt-in capture, editable transcript, no-background-listening and Hindi/Hinglish evaluation are not verified. |
 
 ## Extensions and Platform
 
 | PRD ID | Status | Initial evidence and next verification |
 | --- | --- | --- |
-| EXT-01 | PARTIAL | Responsive Next.js web app exists; PWA install/offline cache, logout purge and reconnect dedupe were not verified. |
-| EXT-02 | MISSING | Internal calendar events exist; no external calendar OAuth/sync connector located. |
-| EXT-03 | MISSING | No project tracker or GitHub connector located. |
-| EXT-04 | MISSING | No email/chat/meeting ingestion connector located. |
-| EXT-05 | MISSING | No browser/share-sheet/messaging capture extension located. |
-| EXT-06 | MISSING | No native/mobile/desktop client located. |
-| EXT-07 | MISSING | No public developer API/SDK/webhook/MCP product located. |
-| EXT-08 | MISSING | No Education edition or institution isolation located. |
-| EXT-09 | MISSING | No moderated extension/template marketplace located. |
-| EXT-10 | MISSING | No wearable/household integration located. |
+| EXT-01 | PARTIAL | Responsive Next.js web app now exposes an install manifest, production service-worker registration and static-only offline caching; API/dashboard responses are explicitly excluded. Logout purge, reconnect dedupe and device acceptance evidence remain open. |
+| EXT-02 | PARTIAL | Connector registry now supports capability-gated `google_calendar` registration with allowlisted read/free-busy scopes, signed OAuth state and sandbox authorization, revocation, cursor tracking and external-reference version/conflict handling. Real token exchange, provider sync and verification remain open. |
+| EXT-03 | PARTIAL | Connector registry now supports capability-gated GitHub/Linear-style project tracker connections, bounded read scopes, signed OAuth state/sandbox authorization, cursor sync batches and no-overwrite external reference synchronization. Real provider OAuth, issue/PR mapping and sandbox verification remain open. |
+| EXT-04 | PARTIAL | Connector registry now supports bounded email/chat/meeting metadata contracts, signed revocation/stale handling, normalized ingestion, workspace/connector/external-ID dedupe and Inbox capture routing. Provider adapters, consent UX, retention policy and production verification remain open. |
+| EXT-05 | PARTIAL | Connector registry includes browser capture contracts and the universal inbox supports browser/API sources. C6 now has a permission-scoped feature-gated catalog entry, but browser/share-sheet/messaging packages, signing, installation and end-to-end capture remain open. |
+| EXT-06 | MISSING | No native/mobile/desktop client located. A deferred, disabled catalog entry documents the permission boundary but is not a client implementation. |
+| EXT-07 | PARTIAL | Developer API key issuance/listing/authentication with scopes, owner-scoped revocation, per-key rate limiting, HTTPS public-webhook validation, encrypted-at-rest signing secrets, a durable idempotent outbound delivery queue with atomic claims/retry state, stable HMAC-signed events, and versioned `/api/v1/me` metadata now exist. SDK/MCP packaging and directory/provider verification remain open. |
+| EXT-08 | MISSING | No Education edition or institution isolation located. C6 only records a deferred, disabled permission manifest. |
+| EXT-09 | MISSING | No moderated extension/template marketplace located. C6 only records a deferred, disabled permission manifest. |
+| EXT-10 | MISSING | No wearable/household integration located. C6 only records a deferred, disabled permission manifest. |
 
 ## Nonfunctional Requirements
 
 | PRD ID | Status | Initial evidence and next verification |
 | --- | --- | --- |
-| NFR-01 | PARTIAL | User ownership predicates are common, but organization/workspace isolation is absent from domain records and APIs. Cross-tenant negative tests do not exist. |
+| NFR-01 | PARTIAL | Core owned models now have an optional workspace field and productivity list/create/update/delete paths resolve the user's default workspace with compatibility fallback for unmigrated legacy records. A static API route-guard contract and deny-by-default capability matrix now pass; full backfill and cross-tenant negative integration tests remain open. |
 | NFR-02 | PARTIAL | NextAuth JWT and account-status checks exist; session revocation, MFA, CSRF coverage and auth abuse tests are not established. |
-| NFR-03 | PARTIAL | Per-user resource filtering and platform-admin allowlisting exist; bounded workspace capability policy is tested but unused. Tenant resource ACLs, service scopes and sharing revocation do not. |
+| NFR-03 | PARTIAL | Per-user resource filtering, bounded workspace capabilities, member-scoped Business project/assignment reads, explicit availability sharing and member revocation now exist. Full tenant resource ACLs, service scopes and sharing revocation across every resource remain open. |
 | NFR-04 | UNVERIFIED | Deployment docs recommend providers; actual TLS, at-rest encryption, KMS/secret rotation and file-link controls were not verified. |
-| NFR-05 | PARTIAL | Activity logs/payment histories exist; protected org/security audit events and completeness/retention are not verified. |
+| NFR-05 | PARTIAL | Activity logs/payment histories exist, and privacy/consent actions now emit [audit events](../../services/audit-event.service.js); protected org/security event coverage, completeness and retention are not verified. |
 | NFR-06 | PARTIAL | Selected AI export/clear exists; general consent, purpose/retention controls, provider terms and complete deletion are not established. |
-| NFR-07 | UNVERIFIED | AI APIs and provider integration exist; no prompt-injection/tool authorization evaluation suite was found. |
+| NFR-07 | PARTIAL | Bounded agent roles enforce tool allowlists, reject prompt-injection patterns in structured tool input, and wrap retrieved content as untrusted data. Synthetic golden safety cases pass; broader provider/tool integration, adversarial coverage and release evidence remain open. |
 | NFR-08 | UNVERIFIED | No measured availability, alerting, queue reliability or restore evidence found. |
 | NFR-09 | UNVERIFIED | No documented load test or p95 latency measurements found. |
 | NFR-10 | UNVERIFIED | UI exists, but no accessibility audit or automated/manual acceptance evidence found. |
-| NFR-11 | PARTIAL | Per-user AI daily quota exists; org/workflow budgets, queue bounds and load/concurrency evidence are absent. |
-| NFR-12 | UNVERIFIED | Backup, restore, RPO/RTO and migration recovery were not demonstrated. |
-| NFR-13 | PARTIAL | Request logging/logger exists; redaction, traces, provider/queue alerts and data handling were not validated. |
-| NFR-14 | PARTIAL | User timezone and local scheduling exist; UTC/DST/recurrence/localization behavior lacks test evidence. |
+| NFR-11 | PARTIAL | Per-user AI daily quota, bounded webhook retries, provider-event dedupe and workspace seat/AI limits now exist. [Performance budget helpers](../../lib/performance-budget.mjs) summarize p95 by path, but provider cost alarms, broader org/workflow budgets and load evidence remain open. |
+| NFR-12 | UNVERIFIED | Ownership inventory and admin-only dry-run/backfill tooling now classify and optionally map legacy records to each user's default workspace; a synthetic reversible plan/rollback helper is tested. Backup, restore, RPO/RTO and live migration recovery remain unverified. |
+| NFR-13 | PARTIAL | Request logging/logger exists, API responses receive an `X-Request-Id`, payment/webhook records retain provider event state/failure metadata, and audit/telemetry metadata is recursively redacted. Distributed traces, provider/queue alerts and operational data-handling validation remain open. |
+| NFR-14 | PARTIAL | User timezone and local scheduling exist; reminder quiet hours now evaluate in the configured IANA timezone. UTC/DST/recurrence/localization behavior still lacks broader test evidence. |
 | NFR-15 | UNVERIFIED | Lint is configured and passed. CI, branch protection, dependency/secret scanning, threat model and rollback process were not verified. |
 | NFR-16 | PARTIAL | AI export and an export-request endpoint exist; complete portable archive, secure download expiry and deletion/offboarding proof are unverified. |
 | NFR-17 | PARTIAL | Planner has a manual/deterministic path; provider outage, stale connector, safe retry and end-to-end degraded-mode behavior are unverified. |
-| NFR-18 | UNVERIFIED | Task attachments accept URL metadata; malware/content scanning, payload limits, moderation and report/appeal controls were not verified. |
+| NFR-18 | PARTIAL | Task attachment metadata now enforces HTTP(S) URLs, an allowlisted MIME set, 25 MB size and 20-item limits; profile uploads reject executable types and cannot override the authenticated owner. Malware scanning, moderation and report/appeal controls remain open. |
 
 ## Audit limitation
 

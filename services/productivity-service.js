@@ -11,10 +11,14 @@ import { Goal } from "@/models/Goal";
 import { GoalMilestone } from "@/models/GoalMilestone";
 import { Habit } from "@/models/Habit";
 import { HabitLog } from "@/models/HabitLog";
+import { PersonalProject } from "@/models/PersonalProject";
 import { SearchHistory } from "@/models/SearchHistory";
 import { Settings } from "@/models/Settings";
 import { SubTask } from "@/models/SubTask";
 import { Task } from "@/models/Task";
+import { User } from "@/models/User";
+import { sanitizeAttachments } from "@/lib/attachment-policy.mjs";
+import { nextTaskOccurrence } from "@/lib/task-recurrence.mjs";
 
 const models = {
   achievements: Achievement,
@@ -26,6 +30,7 @@ const models = {
   calendar: CalendarEvent,
   categories: Category,
   goals: Goal,
+  projects: PersonalProject,
   goalMilestones: GoalMilestone,
   habits: Habit,
   habitLogs: HabitLog,
@@ -39,6 +44,7 @@ const searchable = {
   tasks: { model: Task, fields: ["title", "description", "notes", "tags"] },
   habits: { model: Habit, fields: ["title", "description"] },
   goals: { model: Goal, fields: ["title", "description", "notes"] },
+  projects: { model: PersonalProject, fields: ["name", "description"] },
   categories: { model: Category, fields: ["name"] },
   badges: { model: Badge, fields: ["key", "name", "description"], global: true },
   settings: { model: Settings, fields: ["timezone", "language", "theme"] },
@@ -56,6 +62,7 @@ const activityEntityTypes = {
   calendarEvents: "event",
   categories: "category",
   goals: "goal",
+  projects: "project",
   goalMilestones: "milestone",
   habits: "habit",
   habitLogs: "habit_log",
@@ -66,6 +73,17 @@ const activityEntityTypes = {
 
 function activityEntityType(resource) {
   return activityEntityTypes[resource] || "event";
+}
+
+async function workspaceContext(user) {
+  const account = await User.findById(user).select("defaultWorkspace").lean();
+  return account?.defaultWorkspace ? String(account.defaultWorkspace) : null;
+}
+
+function ownedQuery(user, workspace) {
+  return workspace
+    ? { user, $or: [{ workspace }, { workspace: null }, { workspace: { $exists: false } }] }
+    : { user };
 }
 
 function getParam(searchParams, key, fallback = undefined) {
@@ -108,6 +126,7 @@ export function getModel(resource) {
 
 function normalizeResourcePayload(resource, data, user) {
   const payload = resource === "badges" ? { ...data } : { ...data, user };
+  if (resource === "tasks" && payload.attachments !== undefined) payload.attachments = sanitizeAttachments(payload.attachments);
   if (resource === "tasks" && payload.status === "completed" && !payload.completedAt) payload.completedAt = new Date();
   if (resource === "goals" && payload.progress >= 100) {
     payload.progress = 100;
@@ -117,8 +136,38 @@ function normalizeResourcePayload(resource, data, user) {
   return payload;
 }
 
+async function validateTaskLinks(user, data) {
+  const checks = [];
+  if (data.project) checks.push([PersonalProject.exists({ _id: data.project, user, isDeleted: false }), "Project"]);
+  if (data.goal) checks.push([Goal.exists({ _id: data.goal, user, isDeleted: false }), "Goal"]);
+  if (data.goalMilestone) checks.push([GoalMilestone.findOne({ _id: data.goalMilestone, user, isDeleted: false }).select("_id goal").lean(), "Goal milestone"]);
+  if (data.parentTask) checks.push([Task.exists({ _id: data.parentTask, user, isDeleted: false }), "Parent task"]);
+  const results = await Promise.all(checks.map(([query]) => query));
+  for (let index = 0; index < results.length; index += 1) {
+    if (!results[index]) throw new AppError(`${checks[index][1]} not found or is not owned by the current user.`, 404);
+  }
+  if (data.goalMilestone && data.goal && String(results.find((_, index) => checks[index][1] === "Goal milestone")?.goal) !== String(data.goal)) {
+    throw new AppError("Goal milestone must belong to the selected goal.", 422);
+  }
+}
+
+async function syncGoalProgress(user, goalId) {
+  if (!goalId) return;
+  const [goal, total, completed] = await Promise.all([
+    Goal.findOne({ _id: goalId, user, isDeleted: false }).select("_id status").lean(),
+    Task.countDocuments({ user, goal: goalId, isDeleted: false }),
+    Task.countDocuments({ user, goal: goalId, isDeleted: false, status: "completed" })
+  ]);
+  if (!goal || !total) return;
+  const progress = Math.round((completed / total) * 100);
+  await Goal.updateOne({ _id: goalId, user, isDeleted: false }, {
+    $set: { progress, ...(progress === 100 ? { status: "completed", completedAt: new Date() } : goal.status === "completed" ? { status: "active", completedAt: null } : {}) }
+  });
+}
+
 function normalizeResourceUpdate(resource, data) {
   const payload = { ...data };
+  if (resource === "tasks" && payload.attachments !== undefined) payload.attachments = sanitizeAttachments(payload.attachments);
   if (resource === "tasks") {
     if (payload.status === "completed") {
       payload.completionPercentage = payload.completionPercentage ?? 100;
@@ -187,8 +236,10 @@ export function buildTaskQuery(user, searchParams) {
 
 export async function listTasks(user, searchParams) {
   await connectDb();
+  const workspace = await workspaceContext(user);
   const { page, limit, skip } = parsePagination(searchParams);
-  const query = buildTaskQuery(user, searchParams);
+  const baseQuery = buildTaskQuery(user, searchParams);
+  const query = workspace ? { ...baseQuery, $and: [...(baseQuery.$and || []), { $or: [{ workspace }, { workspace: null }, { workspace: { $exists: false } }] }] } : baseQuery;
   const sort = buildSort(searchParams, { pinned: -1, deadline: 1, createdAt: -1 });
   const [items, total] = await Promise.all([
     Task.find(query).sort(sort).skip(skip).limit(limit).lean(),
@@ -221,7 +272,9 @@ function buildGenericQuery(resource, user, searchParams) {
 export async function createTask(user, data) {
   await connectDb();
   try {
-    const task = await Task.create(normalizeResourcePayload("tasks", data, user));
+    await validateTaskLinks(user, data);
+    const task = await Task.create({ ...normalizeResourcePayload("tasks", data, user), workspace: await workspaceContext(user) });
+    await syncGoalProgress(user, task.goal);
     await logActivity(user, "task.created", "task", task._id, `Created task ${task.title}`);
     return task;
   } catch (error) {
@@ -231,8 +284,13 @@ export async function createTask(user, data) {
 
 export async function updateTask(user, taskId, data) {
   await connectDb();
-  const task = await Task.findOneAndUpdate({ _id: taskId, user, isDeleted: false }, data, { new: true, runValidators: true });
+  const workspace = await workspaceContext(user);
+  await validateTaskLinks(user, data);
+  const previous = await Task.findOne({ _id: taskId, ...ownedQuery(user, workspace), isDeleted: false }).select("goal").lean();
+  const task = await Task.findOneAndUpdate({ _id: taskId, ...ownedQuery(user, workspace), isDeleted: false }, normalizeResourceUpdate("tasks", data), { new: true, runValidators: true });
   if (!task) throw new AppError("Task not found.", 404);
+  await syncGoalProgress(user, previous?.goal);
+  await syncGoalProgress(user, task.goal);
   await logActivity(user, "task.updated", "task", task._id, `Updated task ${task.title}`);
   return task;
 }
@@ -263,6 +321,25 @@ export async function taskAction(user, taskId, action) {
   if (!updates[action]) throw new AppError("Unknown task action.", 400);
   const task = await Task.findOneAndUpdate({ _id: taskId, user }, updates[action], { new: true, runValidators: true });
   if (!task) throw new AppError("Task not found.", 404);
+  if (action === "complete" && task.recurringRule?.enabled) {
+    const nextDeadline = nextTaskOccurrence(task.recurringRule, task.deadline || new Date(), new Date());
+    if (nextDeadline) {
+      const seriesId = task.recurrenceSeriesId || task._id;
+      const existing = await Task.findOne({ user, recurrenceSeriesId: seriesId, occurrenceAt: nextDeadline, isDeleted: false });
+      if (!existing) {
+        const nextReminder = task.reminderTime && task.deadline
+          ? new Date(nextDeadline.getTime() + (new Date(task.reminderTime).getTime() - new Date(task.deadline).getTime()))
+          : null;
+        await Task.create({
+          user, workspace: task.workspace || null, title: task.title, description: task.description,
+          priority: task.priority, category: task.category, project: task.project || null, goal: task.goal || null, goalMilestone: task.goalMilestone || null, parentTask: task.parentTask || null, deadline: nextDeadline, reminderTime: nextReminder,
+          estimatedDuration: task.estimatedDuration, tags: task.tags, color: task.color, notes: task.notes,
+          attachments: task.attachments, evidence: task.evidence, recurringRule: task.recurringRule, recurrenceSeriesId: seriesId,
+          occurrenceAt: nextDeadline, status: "todo", completionPercentage: 0, completedAt: null
+        });
+      }
+    }
+  }
   await logActivity(user, `task.${action}`, "task", task._id, `Task ${action}`);
   return task;
 }
@@ -270,9 +347,11 @@ export async function taskAction(user, taskId, action) {
 export async function listResource(resource, user, searchParams) {
   if (resource === "tasks") return listTasks(user, searchParams);
   await connectDb();
+  const workspace = await workspaceContext(user);
   const Model = getModel(resource);
   const { page, limit, skip } = parsePagination(searchParams);
-  const query = buildGenericQuery(resource, user, searchParams);
+  const baseQuery = buildGenericQuery(resource, user, searchParams);
+  const query = resource === "badges" || !workspace ? baseQuery : { ...baseQuery, $and: [...(baseQuery.$and || []), { $or: [{ workspace }, { workspace: null }, { workspace: { $exists: false } }] }] };
   const sort = buildSort(searchParams);
   const [items, total] = await Promise.all([
     Model.find(query).sort(sort).skip(skip).limit(limit).lean(),
@@ -285,7 +364,9 @@ export async function createResource(resource, user, data) {
   await connectDb();
   try {
     const Model = getModel(resource);
-    const item = await Model.create(normalizeResourcePayload(resource, data, user));
+    if (resource === "tasks") await validateTaskLinks(user, data);
+    const item = await Model.create({ ...normalizeResourcePayload(resource, data, user), ...(resource !== "badges" ? { workspace: await workspaceContext(user) } : {}) });
+    if (resource === "tasks") await syncGoalProgress(user, item.goal);
     await logActivity(user, `${resource}.created`, activityEntityType(resource), item._id, `Created ${resource}`);
     return item;
   } catch (error) {
@@ -297,9 +378,15 @@ export async function updateResource(resource, user, id, data) {
   await connectDb();
   try {
     const Model = getModel(resource);
-    const identity = resource === "badges" ? { _id: id, isDeleted: false } : { _id: id, user, isDeleted: false };
+    const identity = resource === "badges" ? { _id: id, isDeleted: false } : { _id: id, ...ownedQuery(user, await workspaceContext(user)), isDeleted: false };
+    const previous = resource === "tasks" ? await Model.findOne(identity).select("goal").lean() : null;
+    if (resource === "tasks") await validateTaskLinks(user, data);
     const item = await Model.findOneAndUpdate(identity, normalizeResourceUpdate(resource, data), { new: true, runValidators: true });
     if (!item) throw new AppError("Resource not found.", 404);
+    if (resource === "tasks") {
+      await syncGoalProgress(user, previous?.goal);
+      await syncGoalProgress(user, item.goal);
+    }
     await logActivity(user, `${resource}.updated`, activityEntityType(resource), item._id, `Updated ${resource}`);
     return item;
   } catch (error) {
@@ -311,9 +398,11 @@ export async function deleteResource(resource, user, id) {
   await connectDb();
   try {
     const Model = getModel(resource);
-    const identity = resource === "badges" ? { _id: id, isDeleted: false } : { _id: id, user, isDeleted: false };
+    const identity = resource === "badges" ? { _id: id, isDeleted: false } : { _id: id, ...ownedQuery(user, await workspaceContext(user)), isDeleted: false };
+    const previous = resource === "tasks" ? await Model.findOne(identity).select("goal").lean() : null;
     const item = await Model.findOneAndUpdate(identity, { isDeleted: true, deletedAt: new Date() }, { new: true });
     if (!item) throw new AppError("Resource not found.", 404);
+    if (resource === "tasks") await syncGoalProgress(user, previous?.goal);
     await logActivity(user, `${resource}.deleted`, activityEntityType(resource), item._id, `Deleted ${resource}`);
     return item;
   } catch (error) {

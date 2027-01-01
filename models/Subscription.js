@@ -18,6 +18,7 @@ const SubscriptionSchema = new mongoose.Schema(
     stripeSubscriptionId: String,
     lastTransactionId: String,
     cancelAtPeriodEnd: { type: Boolean, default: false },
+    lastProviderEventAt: { type: Date, default: null },
     metadata: { type: mongoose.Schema.Types.Mixed, default: {} }
   },
   { timestamps: true }
@@ -25,5 +26,6 @@ const SubscriptionSchema = new mongoose.Schema(
 
 SubscriptionSchema.index({ userId: 1, status: 1 });
 SubscriptionSchema.index({ provider: 1, providerSubscriptionId: 1 });
+SubscriptionSchema.index({ provider: 1, providerSubscriptionId: 1, lastProviderEventAt: 1 });
 
 export const Subscription = mongoose.models.Subscription || mongoose.model("Subscription", SubscriptionSchema);

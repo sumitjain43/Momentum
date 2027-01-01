@@ -7,7 +7,8 @@ import { consumeAIRequest } from "@/services/payments/subscription.service";
 
 const chatSchema = z.object({
   message: z.string().trim().min(1),
-  conversationId: z.string().nullable().optional()
+  conversationId: z.string().nullable().optional(),
+  workspaceId: z.string().nullable().optional()
 });
 
 export async function POST(request) {
@@ -15,7 +16,7 @@ export async function POST(request) {
     const user = await requireAuth();
     const payload = validate(chatSchema, await request.json());
     await consumeAIRequest(user, "basic_ai");
-    const data = await chatWithMomentum(user, payload.message, payload.conversationId);
+    const data = await chatWithMomentum(user, payload.message, payload.conversationId, payload.workspaceId);
     return apiSuccess(data);
   } catch (error) {
     return handleRouteError(error);

@@ -22,4 +22,6 @@ const InvoiceSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+InvoiceSchema.index({ paymentId: 1 }, { unique: true, sparse: true, name: "invoice_payment_unique" });
+
 export const Invoice = mongoose.models.Invoice || mongoose.model("Invoice", InvoiceSchema);
